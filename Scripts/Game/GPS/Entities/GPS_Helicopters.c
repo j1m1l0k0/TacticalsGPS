@@ -4,16 +4,18 @@
 // Alterna entre o UH-1H gunship (EUA) e o Mi-8MT gunship (URSS).
 //
 // Spawn local por script puro (Resource.Load + SpawnEntityPrefab), sem GUID.
-// Os prefabs de veiculo precisam do ResourceName completo (com GUID). Em vez de
-// fixar GUIDs no codigo, resolvemos o nome pelo catalogo de entidades da faccao
-// (US.conf / USSR.conf), que ja traz o ResourceName completo.
-// As posicoes sao relidas a cada tick para os marcadores acompanharem o veiculo.
+// O ResourceName completo vem do catalogo de entidades da faccao.
+// O piloto IA entra no assento e so recebe o waypoint de voo quando toda a
+// tripulacao estiver dentro da aeronave.
 //------------------------------------------------------------------------------------------------
 
 class GPS_Helicopters
 {
     protected ref array<IEntity> m_aHelis;
     protected ref array<vector> m_aPositions;
+    protected ref array<SCR_AIGroup> m_aCrewGroups;
+    protected ref array<int> m_aExpectedCrew;
+    protected ref array<bool> m_aFlightStarted;
     protected bool m_bSpawned;
 
     //------------------------------------------------------------------------------------------------
@@ -45,60 +47,45 @@ class GPS_Helicopters
             return;
 
         m_aPositions.Clear();
-        foreach (IEntity heli : m_aHelis)
+        for (int i = 0; i < m_aHelis.Count(); i++)
         {
-            if (heli)
-                m_aPositions.Insert(heli.GetOrigin());
+            IEntity heli = m_aHelis[i];
+            if (!heli)
+                continue;
+
+            m_aPositions.Insert(heli.GetOrigin());
+
+            // O piloto so comeca a voar depois que a tripulacao embarcou.
+            if (i < m_aFlightStarted.Count() && !m_aFlightStarted[i] && IsCrewInside(heli, m_aExpectedCrew[i]))
+            {
+                if (i < m_aCrewGroups.Count() && m_aCrewGroups[i])
+                    GPS_AICrew.DriveTo(m_aCrewGroups[i], heli.GetOrigin(), GPS_Config.HELI_WANDER_DISTANCE);
+                m_aFlightStarted[i] = true;
+            }
         }
     }
 
     //------------------------------------------------------------------------------------------------
-    // Resolve o ResourceName completo (com GUID) de um veiculo pelo nome do arquivo.
-    // Procura primeiro no catalogo da faccao e depois no catalogo geral.
-    protected static ResourceName ResolveVehiclePrefab(string factionKey, string fileName)
+    protected bool IsCrewInside(IEntity heli, int expected)
     {
-        SCR_EntityCatalogManagerComponent mgr = SCR_EntityCatalogManagerComponent.GetInstance();
+        if (expected <= 0)
+            return false;
+
+        BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(
+            heli.FindComponent(BaseCompartmentManagerComponent));
         if (!mgr)
-            return "";
+            return false;
 
-        SCR_EntityCatalog catalog = mgr.GetFactionEntityCatalogOfType(EEntityCatalogType.VEHICLE, factionKey, false);
-        if (catalog)
+        int inside = 0;
+        array<BaseCompartmentSlot> compartments = {};
+        mgr.GetCompartments(compartments);
+        foreach (BaseCompartmentSlot comp : compartments)
         {
-            ResourceName found = FindInCatalog(catalog, fileName);
-            if (found != "")
-                return found;
+            if (comp.GetOccupant())
+                inside++;
         }
 
-        SCR_EntityCatalog general = mgr.GetEntityCatalogOfType(EEntityCatalogType.VEHICLE, false);
-        if (general)
-            return FindInCatalog(general, fileName);
-
-        return "";
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static ResourceName FindInCatalog(SCR_EntityCatalog catalog, string fileName)
-    {
-        array<SCR_EntityCatalogEntry> entries = {};
-        catalog.GetEntityList(entries);
-
-        foreach (SCR_EntityCatalogEntry entry : entries)
-        {
-            ResourceName prefab = entry.GetPrefab();
-            if (prefab == "")
-                continue;
-
-            // O ResourceName vem no formato {GUID}Caminho/Arquivo.et.
-            int slash = prefab.LastIndexOf("/");
-            if (slash < 0)
-                continue;
-
-            string name = prefab.Substring(slash + 1, prefab.Length() - slash - 1);
-            if (name == fileName)
-                return prefab;
-        }
-
-        return "";
+        return inside >= expected;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -111,6 +98,9 @@ class GPS_Helicopters
 
         m_aHelis = new array<IEntity>();
         m_aPositions = new array<vector>();
+        m_aCrewGroups = new array<SCR_AIGroup>();
+        m_aExpectedCrew = new array<int>();
+        m_aFlightStarted = new array<bool>();
 
         vector origin = player.GetOrigin();
         BaseWorld world = GetGame().GetWorld();
@@ -128,7 +118,7 @@ class GPS_Helicopters
                 pilotName = GPS_Config.HELI_PILOT_PREFAB_USSR;
             }
 
-            ResourceName prefabName = ResolveVehiclePrefab(factionKey, fileName);
+            ResourceName prefabName = GPS_PrefabResolver.Resolve(factionKey, fileName);
             if (prefabName == "")
                 continue;
 
@@ -153,10 +143,19 @@ class GPS_Helicopters
             if (!heli)
                 continue;
 
-            // Piloto IA ativo: reserva o assento de piloto e entra no veiculo.
-            GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot);
+            // Piloto IA entra no assento; o grupo recebe o waypoint de voo
+            // quando IsCrewInside() confirmar o embarque.
+            SCR_AIGroup crewGroup;
+            AIAgent pilot = GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot, crewGroup);
+
+            int expectedCrew = 0;
+            if (pilot)
+                expectedCrew = 1;
 
             m_aHelis.Insert(heli);
+            m_aCrewGroups.Insert(crewGroup);
+            m_aExpectedCrew.Insert(expectedCrew);
+            m_aFlightStarted.Insert(false);
         }
 
         m_bSpawned = true;
@@ -169,6 +168,9 @@ class GPS_Helicopters
     {
         m_aHelis = null;
         m_aPositions = null;
+        m_aCrewGroups = null;
+        m_aExpectedCrew = null;
+        m_aFlightStarted = null;
         m_bSpawned = false;
     }
 }

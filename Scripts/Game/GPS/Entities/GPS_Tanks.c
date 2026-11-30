@@ -1,9 +1,13 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Tanks.c
-// Tanques spawnados pelo jogador e marcados no mapa/minimapa.
+// Blindados spawnados pelo jogador e marcados no mapa/minimapa.
 //
 // Spawn local por script puro (Resource.Load + SpawnEntityPrefab), sem GUID.
-// Os prefabs sao configuraveis em GPS_Config.c.
+// O ResourceName completo vem do catalogo de entidades da faccao, pois os
+// veiculos blindados do vanilla exigem GUID para spawnar.
+//
+// Os blindados nascem em volta do jogador e ficam PARADOS: o motorista IA
+// apenas ocupa o assento, sem waypoint de movimento.
 //------------------------------------------------------------------------------------------------
 
 class GPS_Tanks
@@ -52,10 +56,10 @@ class GPS_Tanks
     protected ResourceName GetPrefab(int index)
     {
         if (index == 0)
-            return GPS_Config.TANK_PREFAB_1;
+            return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_1, GPS_Config.TANK_PREFAB_1);
         if (index == 1)
-            return GPS_Config.TANK_PREFAB_2;
-        return GPS_Config.TANK_PREFAB_3;
+            return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_2, GPS_Config.TANK_PREFAB_2);
+        return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_3, GPS_Config.TANK_PREFAB_3);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -96,11 +100,10 @@ class GPS_Tanks
             if (!tank)
                 continue;
 
-            // Motorista IA ("loucao"): entra no assento e recebe um destino
-            // aleatorio para dirigir pelo terreno.
+            // Motorista IA apenas ocupa o assento. Sem waypoint, o blindado
+            // permanece parado ao lado do jogador.
             SCR_AIGroup crewGroup;
             GPS_AICrew.PutInVehicle(tank, GPS_Config.TANK_DRIVER_PREFAB, EAICompartmentType.Pilot, crewGroup);
-            GPS_AICrew.DriveTo(crewGroup, spawnPos, GPS_Config.TANK_WANDER_DISTANCE);
 
             m_aTanks.Insert(tank);
         }

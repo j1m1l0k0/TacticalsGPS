@@ -3,9 +3,13 @@
 // Tripulacao IA para os veiculos spawnados pelo jogador.
 //
 // O soldado e spawnado por prefab, tem IA ativada, entra num grupo proprio e
-// reserva o compartimento de piloto/motorista antes de receber a mensagem
-// "get in". Isso usa apenas APIs publicas: AIControlComponent, SCR_AIGroup,
-// BaseCompartmentManagerComponent e SCR_AIMessageHandling.
+// e colocado DIRETAMENTE no compartimento de piloto/motorista com
+// CompartmentAccessComponent.GetInVehicle() - o mesmo caminho usado pelo
+// vanilla em BaseCompartmentSlot. Depois recebe um waypoint de movimento.
+//
+// Nao usamos mais mensagem "get in" com reserva manual de compartimento: a
+// reacao da IA ignora compartimentos ja reservados (SCR_AIGoalReaction.c),
+// o que deixava o piloto parado ao lado do veiculo.
 //------------------------------------------------------------------------------------------------
 
 class GPS_AICrew
@@ -58,7 +62,7 @@ class GPS_AICrew
             outGroup = group;
         }
 
-        // Reserva o assento para este soldado e avisa a IA para entrar.
+        // Compartimento desejado.
         ECompartmentType wanted = ECompartmentType.PILOT;
         if (role == EAICompartmentType.Turret)
             wanted = ECompartmentType.TURRET;
@@ -67,6 +71,7 @@ class GPS_AICrew
 
         BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(
             vehicle.FindComponent(BaseCompartmentManagerComponent));
+        BaseCompartmentSlot slot = null;
         if (mgr)
         {
             array<BaseCompartmentSlot> compartments = {};
@@ -78,14 +83,31 @@ class GPS_AICrew
                 if (SCR_AICompartmentHandling.CompartmentClassToType(comp.Type()) != wanted)
                     continue;
 
-                comp.SetReserved(character);
+                slot = comp;
                 break;
             }
         }
 
-        AICommunicationComponent comms = agent.GetCommunicationComponent();
-        if (comms)
-            SCR_AIMessageHandling.SendGetInMessage(agent, vehicle, role, null, comms);
+        // Embarque direto (forceTeleport = true), sem reserva previa.
+        bool boarded = false;
+        if (slot)
+        {
+            CompartmentAccessComponent access = CompartmentAccessComponent.Cast(
+                ch.FindComponent(CompartmentAccessComponent));
+            ChimeraWorld world = GetGame().GetWorld();
+            bool paused = world && world.IsGameTimePaused();
+
+            if (access)
+                boarded = access.GetInVehicle(vehicle, slot, true, -1, ECloseDoorAfterActions.INVALID, paused);
+        }
+
+        // Fallback: avisa a IA para entrar (a reacao reserva o assento sozinha).
+        if (!boarded)
+        {
+            AICommunicationComponent comms = agent.GetCommunicationComponent();
+            if (comms)
+                SCR_AIMessageHandling.SendGetInMessage(agent, vehicle, role, null, comms);
+        }
 
         return agent;
     }
@@ -119,7 +141,8 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
-    // Faz o grupo dirigir ate um ponto afastado — usado para o "motorista loucao".
+    // Faz o grupo ir ate um ponto afastado — usado para o piloto de
+    // helicoptero decolar em vez de ficar parado.
     static void DriveTo(SCR_AIGroup group, vector from, float distance)
     {
         if (!group)
@@ -130,17 +153,23 @@ class GPS_AICrew
             return;
 
         float ang = Math.RandomFloat(0, 360) * Math.DEG2RAD;
-        vector target = { from[0] + Math.Cos(ang) * distance, from[1], from[2] + Math.Sin(ang) * distance };
+        float x = from[0] + Math.Cos(ang) * distance;
+        float z = from[2] + Math.Sin(ang) * distance;
+        float y = from[1];
+        BaseWorld world = GetGame().GetWorld();
+        if (world)
+            y = world.GetSurfaceY(x, z) + 80.0; // altitude de voo para helicopteros
 
         EntitySpawnParams params = new EntitySpawnParams();
         params.TransformMode = ETransformMode.WORLD;
+        vector target = { x, y, z };
         params.Transform[3] = target;
 
         AIWaypoint wp = AIWaypoint.Cast(GetGame().SpawnEntityPrefab(wpRes, GetGame().GetWorld(), params));
         if (!wp)
             return;
 
-        wp.SetCompletionRadius(25.0);
+        wp.SetCompletionRadius(50.0);
         group.AddWaypoint(wp);
     }
 }

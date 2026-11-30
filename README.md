@@ -38,7 +38,7 @@ TacticalGPS/
             │   ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
             │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
             │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
-            │   └── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+            │   └── GPS_Tanks.c             # spawn e marcação de blindados (Numpad3)
             └── Gear/
                 └── GPS_Gear.c              # entrega da SVD por Numpad0
 ```
@@ -52,7 +52,7 @@ TacticalGPS/
 | **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
 | **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
-| **Numpad3** | Spawna os 3 tanques configurados com motorista IA e marca no mapa/minimapa |
+| **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) parados ao seu redor |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
@@ -493,18 +493,24 @@ se quiser outras variantes (por exemplo `UH1H_armed.et` ou `Mi8MT_armed.et`).
 
 ---
 
-## Tanques (Numpad3)
+## Blindados (Numpad3)
 
-Pressione **Numpad3** para spawnar os 3 tanques configurados perto do jogador
-e marcá-los no minimapa e no mapa fullscreen. Cada tanque recebe um **motorista
-IA "loucao"** que entra no assento e recebe um waypoint de movimento aleatório.
+Pressione **Numpad3** para spawnar 3 blindados do vanilla **ao seu redor**
+(**BTR-70**, **BRDM-2** e **M1025**) e marcá-los no minimapa e no mapa fullscreen.
+Os veículos ficam **parados** no local; o motorista IA só ocupa o assento, sem
+ordem de movimento.
 
-- `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
-- A posição é relida a cada tick, então o marcador acompanha o tanque se ele se mover.
+Os antigos prefabs `M1A1.et`, `T72A.et` e `T72B.et` **não existem no jogo base**
+e por isso nunca spawnavam. O `GPS_PrefabResolver.c` resolve o ResourceName
+completo (com GUID) no catálogo de entidades da facção — o mesmo mecanismo
+usado pelos helicópteros.
+
+- `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID no código.
+- A posição é relida a cada tick, então o marcador acompanha o blindado se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos laranja**.
-- Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_COUNT`,
+- Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_FACTION_1/2/3`, `TANK_COUNT`,
   `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DRIVER_PREFAB`,
-  `TANK_WANDER_DISTANCE`, `TANK_DOT_RADIUS`, `TANK_DOT_RADIUS_MAP`.
+  `TANK_DOT_RADIUS`, `TANK_DOT_RADIUS_MAP`.
 
 Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
 autoritativo multiplayer pode ser rejeitado. Os prefabs padrão são configuráveis

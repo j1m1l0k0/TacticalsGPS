@@ -144,6 +144,9 @@ class GPS_Config
     static const float HELI_SPAWN_RADIUS = 20.0;
     static const float HELI_SPAWN_HEIGHT_OFFSET = 1.0;
 
+    // Distancia do waypoint de voo aplicado quando a tripulacao embarcou.
+    static const float HELI_WANDER_DISTANCE = 1500.0;
+
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
     static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
     static const ResourceName HELI_PILOT_PREFAB_USSR = "Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_HeliPilot.et";
@@ -153,20 +156,23 @@ class GPS_Config
     //------------------------------------------------------------------------------------------------
     // TANQUES (Numpad3)
     //------------------------------------------------------------------------------------------------
-    // Prefabs configuraveis: ajuste conforme os veiculos/tanques instalados no jogo.
-    static const ResourceName TANK_PREFAB_1 = "Prefabs/Vehicles/Tracked/M1A1/M1A1.et";
-    static const ResourceName TANK_PREFAB_2 = "Prefabs/Vehicles/Tracked/T72A/T72A.et";
-    static const ResourceName TANK_PREFAB_3 = "Prefabs/Vehicles/Tracked/T72B/T72B.et";
+    // Blindados do vanilla (nao existem tanques M1A1/T-72 no jogo base).
+    // GPS_PrefabResolver resolve o ResourceName completo no catalogo da faccao.
+    static const string TANK_PREFAB_1 = "BTR70.et";
+    static const string TANK_PREFAB_2 = "BRDM2.et";
+    static const string TANK_PREFAB_3 = "M1025.et";
+    static const string TANK_FACTION_1 = "USSR";
+    static const string TANK_FACTION_2 = "USSR";
+    static const string TANK_FACTION_3 = "US";
     static const int TANK_COUNT = 3;
-    static const float TANK_SPAWN_RADIUS = 18.0;
+    static const float TANK_SPAWN_RADIUS = 12.0;
     static const float TANK_SPAWN_HEIGHT_OFFSET = 0.5;
     static const float TANK_DOT_RADIUS = 5.0;
     static const float TANK_DOT_RADIUS_MAP = 6.0;
 
-    // Motorista IA ("loucao"): entra como piloto/motorista e recebe um waypoint
-    // de movimento para dirigir agressivamente pelo terreno.
+    // Motorista IA: entra no assento e mantem o blindado parado. Nao recebe
+    // waypoint de movimento.
     static const ResourceName TANK_DRIVER_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Crew.et";
-    static const float TANK_WANDER_DISTANCE = 600.0;
 
     //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (Numpad0)

@@ -51,10 +51,11 @@ Spawna 2 helicópteros de ataque a 20 m do jogador: **UH-1H gunship HE (EUA)** e
 **Mi-8MT gunship HE (URSS)**. Cada um com **piloto IA ativo** correspondente no
 assento de piloto. Marcados com pontos amarelos.
 
-### Numpad3 — Tanques
-Spawna 3 tanques a 18 m do jogador, cada um com **motorista IA "loucao"** que
-dirige até um ponto aleatório. Marcados com pontos laranja. Os prefabs são
-configuráveis em `GPS_Config.c`.
+### Numpad3 — Blindados
+Spawna 3 blindados do vanilla (BTR-70, BRDM-2 e M1025) a 12 m do jogador. Os
+veículos ficam **parados** no local; o motorista IA apenas ocupa o assento, sem
+ordem de movimento. Marcados com pontos laranja. Os prefabs são configuráveis
+em `GPS_Config.c`.
 
 ### Numpad4 — Outros jogadores
 Liga/desliga os pontos ciano dos outros jogadores no mapa e no minimapa. O
