@@ -40,6 +40,9 @@ class GPS_MiniMap
     protected ref array<ref PolygonDrawCommand> m_BotDots;
     protected ref array<ref PolygonDrawCommand> m_HeliDots;
     protected ref array<ref PolygonDrawCommand> m_TankDots;
+    protected vector m_vMapSize;
+    protected vector m_vMapOffset;
+    protected bool m_bBoundsReady;
 
     //------------------------------------------------------------------------------------------------
     bool IsOpen()
@@ -71,6 +74,7 @@ class GPS_MiniMap
         m_bOpen = false;
         m_bReady = false;
         m_bZoomSet = false;
+        m_bBoundsReady = false;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -91,11 +95,15 @@ class GPS_MiniMap
         if (!cfgComp)
             return false;
 
+        ResourceName gadgetCfg = cfgComp.GetGadgetMapConfig();
+        if (gadgetCfg == "")
+            return false;
+
         if (!CreateWidgets())
             return false;
 
         // Usa as camadas/propriedades reais do mundo (mesmo config do mapa de gadget).
-        MapConfiguration cfg = m_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, cfgComp.GetGadgetMapConfig(), m_wRoot);
+        MapConfiguration cfg = m_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, gadgetCfg, m_wRoot);
         if (!cfg)
             return false;
 
@@ -118,6 +126,7 @@ class GPS_MiniMap
         m_bOpen = true;
         m_bReady = false;
         m_bZoomSet = false;
+        m_bBoundsReady = false;
         return true;
     }
 
@@ -318,11 +327,17 @@ class GPS_MiniMap
 
         // Zoom aplicado direto no MapWidget. SetZoom/ZoomChange do MapEntity
         // disparam eventos nativos que crasham o jogo (ver cabecalho).
+        // Size()/Offset() tambem sao lidos uma unica vez, quando o mapa
+        // termina de abrir, para nao tocar o singleton a cada tick.
         if (!m_bZoomSet)
         {
             float ppu = m_wMap.PixelPerUnit();
             if (ppu > 0.0001)
                 m_wMap.SetZoom(GPS_Config.MINIMAP_ZOOM_PPU / ppu);
+
+            m_vMapSize = m_MapEntity.Size();
+            m_vMapOffset = m_MapEntity.Offset();
+            m_bBoundsReady = m_vMapSize[2] > 0;
             m_bZoomSet = true;
         }
 
@@ -348,8 +363,11 @@ class GPS_MiniMap
         float w, h;
         m_wMap.GetScreenSize(w, h);
 
-        vector sz = m_MapEntity.Size();
-        vector off = m_MapEntity.Offset();
+        if (!m_bBoundsReady)
+            return;
+
+        vector sz = m_vMapSize;
+        vector off = m_vMapOffset;
         float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
 
         float sx = (pos[0] - off[0]) * zoom;
@@ -643,6 +661,7 @@ class GPS_MiniMap
         m_bOpen = false;
         m_bReady = false;
         m_bZoomSet = false;
+        m_bBoundsReady = false;
     }
 
     //------------------------------------------------------------------------------------------------

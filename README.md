@@ -387,6 +387,10 @@ Funcionamento:
   relação ao jogador, que fica no centro.
 - O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
   fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
+- No modo **campanha** o minimapa fica desativado (o HUD e o marcador continuam
+  funcionando): o singleton também é usado pelo mapa estratégico da campanha e
+  abri-lo durante a carga causava crash. A primeira abertura também espera 3 s.
+- `Size()`/`Offset()` do mapa são lidos uma única vez, na abertura.
 - Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
 
 Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,

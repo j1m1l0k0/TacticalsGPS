@@ -30,6 +30,7 @@ modded class SCR_PlayerController
     protected bool m_bShowOthers;
     protected float m_fToggleCooldown;
     protected float m_fMiniMapReopen;
+    protected float m_fMiniMapDelay;
     protected float m_fGearCooldown;
     protected float m_fBotCooldown;
     protected float m_fHeliCooldown;
@@ -79,6 +80,10 @@ modded class SCR_PlayerController
         if (m_GPSMiniMap)
             m_GPSMiniMap.SetVisible(!menuOpen);
 
+        // Espera o mapa do jogo inicializar antes de "emprestar" o singleton.
+        if (m_fMiniMapDelay > 0)
+            m_fMiniMapDelay -= timeSlice;
+
         TryOpenMiniMap();
 
         // O mapa fullscreen fecha o nosso mapa (e um singleton). Reabre depois.
@@ -107,6 +112,15 @@ modded class SCR_PlayerController
     protected void TryOpenMiniMap()
     {
         if (!m_bGPSReady || !m_GPSMiniMap || m_GPSMiniMap.IsOpen())
+            return;
+
+        if (m_fMiniMapDelay > 0)
+            return;
+
+        // No modo campanha o MapEntity singleton tambem e usado pelo mapa
+        // estrategico do jogo. Abrir o nosso minimapa durante a carga deixava
+        // o singleton em estado invalido e derrubava o jogo (AV em 0x20).
+        if (SCR_GameModeCampaign.Cast(GetGame().GetGameMode()))
             return;
 
         if (GetGame().GetMenuManager().IsAnyMenuOpen())
@@ -274,6 +288,7 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
+        m_fMiniMapDelay = 3.0;
         m_fGearCooldown = 0;
         m_fBotCooldown = 0;
         if (m_GPSMarker)
@@ -494,6 +509,7 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
+        m_fMiniMapDelay = 3.0;
         m_fGearCooldown = 0;
         m_fBotCooldown = 0;
         m_fHeliCooldown = 0;

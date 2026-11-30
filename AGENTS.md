@@ -66,6 +66,10 @@ Scripts/Game/GPS/
 2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
    O controlador reabre o minimapa após o fechamento do menu.
 3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
+   No modo campanha (`SCR_GameModeCampaign`) o minimapa é desativado: o
+   `MapEntity` singleton também pertence ao mapa estratégico e abri-lo durante
+   a carga derrubava o jogo com AV em `0x20`. Há também um atraso de 3 s antes
+   da primeira abertura e `Size()`/`Offset()` são lidos só uma vez.
 4. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
 5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
