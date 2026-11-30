@@ -7,6 +7,8 @@ tanto no HUD quanto como marcador no mapa.
 Não depende de prefabs, `.layout`, GUIDs de UI ou GameMode customizado: o mod
 entra em qualquer partida ao ser carregado.
 
+Agentes de código: veja `AGENTS.md` para convenções, armadilhas e validação.
+
 ---
 
 ## Estrutura
@@ -21,9 +23,29 @@ TacticalGPS/
             ├── GPS_Config.c            # constantes e calibração
             ├── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
             ├── GPS_HUD.c               # HUD procedural (sem .layout)
-            ├── GPS_MapMarker.c         # MapItem custom no mapa
+            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos
+            ├── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
+            ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
+            ├── GPS_Gear.c              # entrega da SVD por CTRL+B
             └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
+
+---
+
+## Atalhos
+
+| Tecla | Ação |
+|---|---|
+| **CTRL+B** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
+| **CTRL+SHIFT+O** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
+| **O** (sozinha) | Não é usada pelo mod — ativa a bússola do vanilla |
+| **M** | Abre o mapa fullscreen (controle do próprio jogo) |
+
+Os inimigos (pontos vermelhos) não têm atalho: aparecem automaticamente no
+minimapa e no mapa fullscreen.
+
+As teclas são lidas com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar
+actions nem editar arquivos de input. Por isso não aparecem no menu de controles.
 
 ---
 
@@ -167,14 +189,18 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
+  ├─ HandleInput()          → CTRL+B (SVD) e CTRL+SHIFT+O (outros jogadores)
+  ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
           └─ TickGPS()
               ├─ GetOrigin() / GetYawPitchRoll()
               ├─ GPS_Georeference.WorldToLatLon()
               ├─ GPS_Format.*  (strings)
-              ├─ GPS_HUD.Update()      (só textos que mudaram)
-              └─ GPS_MapMarker.Update() (se o mapa estiver aberto)
+              ├─ GPS_EnemyRadar.Update()   (varredura a 0.5 s, posições a 10 Hz)
+              ├─ GPS_HUD.Update()          (só textos que mudaram)
+              ├─ GPS_MapMarker.Update()    (se o mapa estiver aberto)
+              └─ GPS_MiniMap.Update()      (se o minimapa estiver aberto)
 ```
 
 ### Classes
@@ -216,13 +242,38 @@ ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
 **`GPS_MapMarker`** — `MapItem` custom (sem entidade):
 - `OnMapOpen()` — `SCR_MapEntity.CreateCustomMapItem()`, `SetBaseType(MDT_CURPOS)`,
   `MapDescriptorProps` (cor, contorno, escala) + `Activate(true)`.
-- `Update(pos, heading, info)` — `SetPos(x, z)`, `SetAngle()`, `SetInfoText()`
-  só quando o texto muda.
+- `Update(pos, heading, info, localId, radar)` — `SetPos(x, z)`, `SetAngle()`,
+  `SetInfoText()` só quando o texto muda; desenha também os pontos ciano dos
+  outros jogadores e os pontos vermelhos dos inimigos num `CanvasWidget`.
+- `SetShowOthers(bool)` — alternado por CTRL+SHIFT+O.
 - `OnMapClose()` — `Recycle()` e limpa referências.
 
+**`GPS_MiniMap`** — minimapa estilo GTA:
+- `Open()` — cria os widgets e "empresta" o `SCR_MapEntity` singleton com um
+  config `MINIMAP` sem módulos nem componentes de UI.
+- `Update()` — zoom e pan aplicados **no `MapWidget`**; a seta e os pontos
+  vermelhos são desenhados num `CanvasWidget` por cima do mapa.
+- `OnGPSMapOpen()` / `OnGPSMapClose()` — o minimapa é fechado quando o mapa
+  fullscreen abre e reaberto automaticamente depois.
+
+**`GPS_EnemyRadar`** — varredura local de NPCs hostis:
+- `TagSystem.GetTagsInRange(..., ETagCategory.NameTag)` a cada 0.5 s.
+- Filtra por `Faction.IsFactionEnemy()` e ignora mortos
+  (`GetLifeState() != ALIVE`).
+- Posições relidas a 10 Hz; pool fixo de `PolygonDrawCommand`.
+
+**`GPS_Gear`** — atalho CTRL+B:
+- `Resource.Load()` com caminhos relativos, `SpawnEntityPrefab()` e
+  `InventoryStorageManagerComponent` para entregar a SVD com mira PSO.
+- `TryEquipRightHandItem()` + `BaseMagazineComponent.SetAmmoCount()` para
+  equipar com magazine cheia e carregadores extras.
+
 **`modded class SCR_PlayerController`** — ponto de entrada:
-- `OnUpdate()` — throttle + gate de autoridade local.
-- `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador e callbacks.
+- `OnUpdate()` — throttle + gate de autoridade local; lê os atalhos.
+- `CheckGearKey()` / `CheckOthersKey()` — CTRL+B e CTRL+SHIFT+O via
+  `Debug.KeyState()`/`Debug.ClearKey()`, com cooldown.
+- `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
+  radar e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
 - `OnGPSMapOpen()` / `OnGPSMapClose()` — assinados via
   `SCR_MapEntity.GetOnMapOpenComplete()` / `GetOnMapClose()`.
@@ -267,10 +318,13 @@ Compilado com o Workbench **1.9.0.42** (engine 193598) contra o addon base do
 jogo (`58D0FB3206B6F859`): módulo `Game` carregado com 0 erros de script — só
 warnings de deprecação do próprio vanilla.
 
-Dois detalhes que só apareceram no compilador real e já foram corrigidos:
+Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 
 - `.c` em UTF-8 **sem BOM** (BOM gera `quoted string not closed on line 1`).
 - `map` é nome de tipo em EnforceScript; variáveis locais usam `mapEntity`.
+- `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo quando
+  usados no minimapa; substituídos por chamadas diretas no `MapWidget`.
+- A tecla **O** sozinha ativa a bússola; o toggle passou para **CTRL+SHIFT+O**.
 
 ---
 
@@ -287,9 +341,20 @@ Dois detalhes que só apareceram no compilador real e já foram corrigidos:
   `GetProps()`, `SetProps()`, `Recycle()`
 - `MapDescriptorProps` — `SetFrontColor()`, `SetOutlineColor()`, `SetIconSize()`,
   `SetTextVisible()`, `Activate()`
-- `WorkspaceWidget` — `CreateWidget(WidgetType, WidgetFlags, Color, int, Widget)`
+- `WorkspaceWidget` — `CreateWidget(WidgetType, WidgetFlags, Color, int, Widget)`,
+  `DPIScale()`, `DPIUnscale()`
+- `MapWidget` — `SetZoom()`, `PixelPerUnit()`, `SetOffsetPx()`, `GetScreenSize()`
+- `CanvasWidget` — `SetDrawCommands()`, `GetScreenSize()`
 - `FrameSlot` — `SetAnchorMin/Max()`, `SetPos()`, `SetSize()`
-- `TextWidget` - `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
+- `TextWidget` — `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
+- `PolygonDrawCommand` / `LineDrawCommand` — `m_iColor`, `m_fWidth`,
+  `m_Vertices`
+- `TagSystem` — `GetTagsInRange(..., ETagCategory.NameTag)`
+- `SCR_CharacterControllerComponent` — `GetLifeState()`
+- `Debug` — `KeyState()`, `ClearKey()`
+- `Resource.Load()`, `GetGame().SpawnEntityPrefab()`,
+  `InventoryStorageManagerComponent`, `EquipedWeaponStorageComponent`,
+  `BaseMagazineComponent.SetAmmoCount()`
 
 ---
 
@@ -308,8 +373,13 @@ Funcionamento:
 - `SCR_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, ...)` reaproveita o
   config de mapa do GameMode, removendo módulos e componentes de UI para não
   infiltrar compasso/grade/marcadores no minimapa.
-- `OpenMap()` + `SetZoom()` + `WorldToScreenCustom()` + `SetPan()` mantêm o
-  jogador centralizado.
+- `OpenMap()` abre o mapa; depois disso **nunca** chamamos
+  `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` nem
+  `WorldToScreenCustom()`. Essas chamadas disparam eventos nativos que
+  derrubavam o jogo com `Access violation ... at 0x20`.
+- Zoom e pan são aplicados direto no `MapWidget` (`SetZoom()` e
+  `SetOffsetPx()`). A projeção dos inimigos usa só a diferença de posição em
+  relação ao jogador, que fica no centro.
 - O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
   fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
 - Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
@@ -318,9 +388,10 @@ Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
 `MINIMAP_BARS_H`, `MINIMAP_ZOOM_PPU` (pixels por metro) e
 `MINIMAP_ARROW_SCALE`.
 
-Validação: compile com 0 erros e abertura confirmada em runtime com o config
-`{32913D3C51D7736C}Configs/Map/MapFullscreenCoop.conf` (`OnMapOpenComplete`
-disparado). A conferência visual final ainda depende de uma sessão de jogo real.
+Validação: 0 erros de script e teste de runtime reproduzível com missão
+CombatOps (entidade controlada + minimapa aberto) sem crash por 60 s. A
+conferência visual final (enquadramento e pontos) depende de uma sessão de jogo
+real.
 
 ---
 

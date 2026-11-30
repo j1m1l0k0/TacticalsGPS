@@ -1,0 +1,127 @@
+# AGENTS.md — TacticalGPS (Arma Reforger)
+
+Instruções para agentes de código que trabalham neste repositório.
+
+## Objetivo
+
+Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
+latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
+Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos e atalhos
+de teclado para equipar uma SVD e alternar os outros jogadores.
+
+Restrições de produto:
+
+- **Sem `.layout`**, sem GUIDs no código-fonte e sem GameMode customizado.
+- Tudo é criado por script (`WorkspaceWidget.CreateWidget`, `CanvasWidget`).
+- Nada de loop pesado por frame: todo o trabalho passa por
+  `GPS_Config.UPDATE_INTERVAL` (0.1 s = 10 Hz).
+- Documentação em PT-BR e **sem caminhos absolutos** no `README.md`.
+
+## Estrutura
+
+```
+Scripts/Game/GPS/
+├── GPS_Config.c            # constantes e calibração
+├── GPS_Geo.c               # mundo <-> lat/lon + formatação
+├── GPS_HUD.c               # HUD procedural
+├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos
+├── GPS_MiniMap.c           # minimapa estilo GTA
+├── GPS_EnemyRadar.c        # varredura de NPCs hostis
+├── GPS_Gear.c              # CTRL+B (SVD com mira e munição)
+└── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
+```
+
+`afsd-scripts/` contém uma cópia dos fontes de referência da API do jogo.
+É somente consulta: **não editar** e não incluir no build do addon.
+
+## Convenções de código (Enforce Script)
+
+- Arquivos `.c` devem ser **UTF-8 sem BOM**. Com BOM o compilador falha com
+  `CParser: quoted string not closed on line 1`.
+- Vetor literal é `{ x, y, z }`; **nunca** `new vector(...)`.
+- `map` é nome de tipo reservado — use `mapEntity` para variáveis.
+- Evite operador ternário, `>>` e `string.Empty`.
+- `string.Format` usa `%1` a `%9`.
+- `CanvasWidget.SetDrawCommands()` exige que o array de comandos continue vivo:
+  declare `ref array<ref CanvasWidgetCommand>`.
+- Prefira `Resource.Load()` com caminho relativo; não coloque GUID no código.
+- Prefira `Debug.KeyState()` + `Debug.ClearKey()` para atalhos, com cooldown,
+  em vez de criar actions/config de input.
+- Comentários e mensagens de log em PT-BR.
+
+## Armadilhas conhecidas (não repetir)
+
+1. **Minimapa:** depois de `OpenMap()`, **nunca** chamar
+   `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` ou
+   `WorldToScreenCustom()`. Isso derruba o jogo com
+   `Access violation ... at 0x20` (reproduzido em 1.9.0.42).
+   Zoom e pan devem ser aplicados direto no `MapWidget`
+   (`SetZoom`, `SetOffsetPx`), e a projeção dos pontos é feita por diferença
+   de posição em relação ao jogador.
+2. **Tecla O sozinha ativa a bússola** (`GadgetWatch` / `MapToolWatch`).
+   O toggle dos outros jogadores é **CTRL+SHIFT+O**.
+3. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
+   O controlador reabre o minimapa após o fechamento do menu.
+4. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
+5. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
+   rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
+6. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
+   `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
+7. No addon instalado, o `addon.gproj` precisa ficar direto em
+   `addons/TacticalGPS/` (um nível abaixo não funciona).
+
+## Build e validação
+
+Empacotar e instalar o mod local:
+
+```powershell
+& "D:\c0de\ArmaReforgeScriptGPS\PublicarLocal.ps1"
+```
+
+Gera `publish/data.pak` e copia `addon.gproj`, `data.pak` e
+`resourceDatabase.rdb` para `.../My Games/ArmaReforger/addons/TacticalGPS/`.
+
+Checagem de compilação (Workbench, 0 erros de script):
+
+```powershell
+$exe = "<ferramentas>/Workbench/ArmaReforgerWorkbenchSteamDiag.exe"
+$argLine = '-gproj "addon.gproj" -addonsDir "<jogo>/addons" -wbModule=ResourceManager -metaFiles -loadBuiltData'
+```
+
+`-buildData` sozinho **não** gera `data.pak`; quem gera é `-packAddon`.
+
+Teste de runtime reproduzível (inclui a entidade controlada e o minimapa):
+
+```powershell
+& "<jogo>/ArmaReforgerSteam.exe" -addons TacticalGPS `
+  -world "{DFAC5FABD11F2390}Missions/26_CombatOpsEveron.conf" -log -nolauncher
+```
+
+Ao testar, verificar:
+
+- nenhum `crash.log` na pasta de logs mais recente;
+- nenhum `SCRIPT (E)` no `script.log`/`error.log`;
+- `GPS` aparece no HUD e no mapa;
+- minimapa centralizado, seta girando e pontos vermelhos visíveis;
+- CTRL+B entrega a arma; CTRL+SHIFT+O alterna os pontos ciano.
+
+Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
+os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.
+
+## Git
+
+- Remote `origin`: repositório GitHub do projeto.
+- Branches: `main`, `develop` e `map` — devem ficar **sempre no mesmo commit**.
+- Fluxo: commitar na branch ativa (`map`), dar push, fazer
+  `merge --ff-only map` em `develop` e `main`, dar push nelas e voltar para `map`.
+- Mensagens de commit em PT-BR, curtas e descritivas.
+- Nunca versionar `publish/`, `build-src/` ou `resourceDatabase.rdb`.
+
+## Antes de responder
+
+Se uma mudança mexe em input, minimapa ou git, confirme explicitamente:
+
+1. build com 0 erros;
+2. teste de runtime sem crash;
+3. branches locais/remotas sincronizadas;
+4. README e `AGENTS.md` coerentes com o código.
