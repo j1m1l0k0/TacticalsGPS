@@ -9,8 +9,9 @@ latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
 Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
 verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
 tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
-helicópteros, spawnar tanques, alternar os outros jogadores e ligar munição
-infinita (jogador, helicópteros e tanques) pelo Numpad7.
+helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
+infinita (jogador, helicópteros e tanques) pelo Numpad7 e ligar/desligar o
+minimapa pelo Numpad8 (também em campanha).
 
 Restrições de produto:
 
@@ -26,7 +27,7 @@ Restrições de produto:
 
 ```
 Configs/System/
-├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7 (override pelo GUID vanilla)
+├── chimeraInputCommon.conf      # actions Numpad0..4, Numpad7 e Numpad8 (override pelo GUID vanilla)
 └── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
@@ -80,10 +81,12 @@ Scripts/Game/GPS/
 2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
    O controlador reabre o minimapa após o fechamento do menu.
 3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-   No modo campanha (`SCR_GameModeCampaign`) o minimapa é desativado: o
-   `MapEntity` singleton também pertence ao mapa estratégico e abri-lo durante
-   a carga derrubava o jogo com AV em `0x20`. Há também um atraso de 3 s antes
-   da primeira abertura e `Size()`/`Offset()` são lidos só uma vez.
+   Em campanha o minimapa também pode ficar ligado (`MINIMAP_CAMPAIGN_DEFAULT_ON`)
+   porque o singleton também pertence ao mapa estratégico. O bloqueio total foi
+   removido depois que o zoom perigoso foi trocado por `MapWidget.SetZoom()`; ainda assim
+   mantenha o atraso de 3 s antes da primeira abertura e leia `Size()`/
+   `Offset()` só uma vez — abrir durante a carga derrubava o jogo com AV em
+   `0x20`.
 4. A entrega de arma por Numpad0 é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
 5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
@@ -143,7 +146,8 @@ Ao testar, verificar:
 - `GPS` aparece no HUD e no mapa;
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
 - Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado);
-  Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`).
+  Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
+  Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
 os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.

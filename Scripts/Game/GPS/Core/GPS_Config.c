@@ -26,9 +26,14 @@ class GPS_Config
     static const string ACTION_TANKS = "GPS_Tanks";
     static const string ACTION_OTHERS = "GPS_Others";
     static const string ACTION_INFINITE_AMMO = "GPS_InfiniteAmmo";
+    static const string ACTION_MINIMAP = "GPS_MiniMap";
 
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
+
+    // Em campanha o minimapa começa ligado (confirmado sem crash); Numpad8
+    // desliga e volta a ligar. Mude para false se preferir começar oculto.
+    static const bool MINIMAP_CAMPAIGN_DEFAULT_ON = true;
 
     //------------------------------------------------------------------------------------------------
     // GEORREFERENCIAMENTO (CALIBRE AQUI)

@@ -5,7 +5,7 @@ InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
-> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4` e `Numpad7`. Isso evita conflito com
+> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7` e `Numpad8`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
 
@@ -19,6 +19,7 @@ por `AddActionListener()` no script.
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
 | **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
 | **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
+| **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) | — |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
 
 Os comandos têm cooldown de 0,5 s e exigem uma entidade controlada, nenhum menu
@@ -86,6 +87,17 @@ Foguetes são repostos com `RocketEjectorMuzzleComponent.ReloadBarrel()`.
 > Em multiplayer o toggle é por jogador para a munição pessoal; as viaturas
 > spawnadas pelo mod são recarregadas para todos.
 
+### Numpad8 — Minimap HUD
+Liga/desliga o minimapa no canto inferior direito.
+
+- Começa ligado em qualquer modo (campanha inclusive). Numpad8 desliga e
+  volta a ligar.
+
+O bloqueio antigo em campanha foi removido porque o zoom que derrubava o jogo
+era `SCR_MapEntity.SetZoom()`/`ZoomChange()`. O mod usa somente
+`MapWidget.SetZoom()`, que é seguro. A primeira abertura ainda espera 3 s e
+nenhum menu pode estar aberto.
+
 ### M — Mapa fullscreen
 Tecla vanilla do jogo. Ao abrir o mapa, o minimapa é fechado e reaberto
 automaticamente após o fechamento do menu.
@@ -96,8 +108,8 @@ automaticamente após o fechamento do menu.
   e nenhum menu estiver aberto.
 - Todo o processamento passa por `GPS_Config.UPDATE_INTERVAL` (0,1 s = 10 Hz),
   sem loop pesado por frame.
-- No modo campanha o minimapa fica desativado para evitar conflito com o mapa
-  estratégico do jogo; o HUD e o marcador continuam funcionando.
+- O minimapa começa ligado em qualquer modo, inclusive campanha; use Numpad8
+  para desligar e voltar a ligar. O HUD e o marcador continuam funcionando.
 
 ## Comandos de build e teste (desenvolvimento)
 

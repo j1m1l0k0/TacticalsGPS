@@ -20,7 +20,7 @@ TacticalGPS/
 ├── COMMANDS.md
 ├── Configs/
 │   └── System/
-│       ├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7
+│       ├── chimeraInputCommon.conf      # actions Numpad0..4, Numpad7 e Numpad8
 │       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
@@ -56,6 +56,7 @@ TacticalGPS/
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
+| **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
@@ -63,7 +64,7 @@ Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicóptero
 automaticamente no minimapa e no mapa fullscreen.
 
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
-`Numpad0` a `Numpad4` e `Numpad7`. As teclas são lidas como **actions do InputManager**,
+`Numpad0` a `Numpad4`, `Numpad7` e `Numpad8`. As teclas são lidas como **actions do InputManager**,
 definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
 `CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
 `Debug.KeyState()` não reporta teclas no executável retail do jogo.
@@ -210,7 +211,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7 (SVD, bots, helis, tanques, outros, munição)
+  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7, Numpad8 (SVD, bots, helis, tanques, outros, munição, minimapa)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -300,8 +301,8 @@ pontos ciano com o nome de cada um.
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
 - `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — Numpad0 a
-  Numpad4 e Numpad7 via `AddActionListener()` do InputManager, com cooldown de
-  0,3 s.
+  Numpad4, Numpad7 e Numpad8 via `AddActionListener()` do InputManager, com
+  cooldown de 0,3 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
@@ -411,15 +412,27 @@ Funcionamento:
   relação ao jogador, que fica no centro.
 - O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
   fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
-- No modo **campanha** o minimapa fica desativado (o HUD e o marcador continuam
-  funcionando): o singleton também é usado pelo mapa estratégico da campanha e
-  abri-lo durante a carga causava crash. A primeira abertura também espera 3 s.
+- O minimapa pode ser ligado/desligado com **Numpad8**. Ele começa ligado em
+  qualquer modo de jogo (inclusive campanha); a primeira abertura espera 3 s
+  para o mapa do jogo inicializar.
 - `Size()`/`Offset()` do mapa são lidos uma única vez, na abertura.
 - Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
 
 Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
 `MINIMAP_BARS_H`, `MINIMAP_ZOOM_PPU` (pixels por metro) e
 `MINIMAP_ARROW_SCALE`.
+
+### Numpad8 — ligar/desligar minimapa
+
+A tecla inverte `m_bMiniMapEnabled` no controlador:
+
+- Começa ligado em qualquer modo (campanha inclusive). Numpad8 desliga e
+  volta a ligar.
+
+O modo campanha deixou de ser bloqueado porque o zoom perigoso
+(`SCR_MapEntity.SetZoom()`/`ZoomChange()`) foi removido: o minimapa usa apenas
+`MapWidget.SetZoom()`, que não derruba o jogo. A abertura continua respeitando
+o atraso de 3 s e a checagem de menu aberto.
 
 Validação: 0 erros de script e teste de runtime reproduzível com missão
 CombatOps (entidade controlada + minimapa aberto) sem crash por 60 s. A
