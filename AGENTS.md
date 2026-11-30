@@ -6,8 +6,10 @@ Instruções para agentes de código que trabalham neste repositório.
 
 Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
 latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
-Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos e atalhos
-de teclado para equipar uma SVD e alternar os outros jogadores.
+Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
+verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
+tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
+helicópteros, spawnar tanques e alternar os outros jogadores.
 
 Restrições de produto:
 
@@ -24,10 +26,12 @@ Scripts/Game/GPS/
 ├── GPS_Config.c            # constantes e calibração
 ├── GPS_Geo.c               # mundo <-> lat/lon + formatação
 ├── GPS_HUD.c               # HUD procedural
-├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes
+├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
 ├── GPS_MiniMap.c           # minimapa estilo GTA
 ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
-├── GPS_Bots.c              # equipe de bots aliados
+├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
+├── GPS_Helicopters.c       # spawn e marcação de helicópteros (CTRL+SHIFT+H)
+├── GPS_Tanks.c             # spawn e marcação de tanques (CTRL+SHIFT+Y)
 ├── GPS_Gear.c              # CTRL+B (SVD com mira e munição)
 └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
@@ -112,9 +116,9 @@ os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.
 ## Git
 
 - Remote `origin`: repositório GitHub do projeto.
-- Branches: `main`, `develop` e `map` — devem ficar **sempre no mesmo commit**.
-- Fluxo: commitar na branch ativa (`map`), dar push, fazer
-  `merge --ff-only map` em `develop` e `main`, dar push nelas e voltar para `map`.
+- Branches: `main`, `develop`, `map` e `bots`.
+- `main`, `develop` e `map` devem ficar **sempre no mesmo commit**; `bots` é branch de feature ativa quando houver trabalho em andamento.
+- Fluxo padrão: commitar na branch ativa, dar push, e sincronizar `develop`, `main` e `map` por `merge --ff-only` quando a feature estiver pronta.
 - Mensagens de commit em PT-BR, curtas e descritivas.
 - Nunca versionar `publish/`, `build-src/` ou `resourceDatabase.rdb`.
 
