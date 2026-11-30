@@ -4,10 +4,16 @@
 //
 // O fundo NAO e uma textura: e o MapWidget do proprio jogo, alimentado pelo
 // MapEntity global (GetGame().GetMapManager()). Nos "emprestamos" essa entidade
-// com um MapConfiguration no modo MINIMAP, sem modulos nem componentes de UI,
-// e mantemos o frame centralizado no jogador com SetZoom/SetPan.
+// com um MapConfiguration no modo MINIMAP, sem modulos nem componentes de UI.
 //
-// Quando o mapa fullscreen abre, o vanilla fecha o nosso mapa (e' um singleton).
+// IMPORTANTE: depois de aberto, NAO chamamos SCR_MapEntity.SetZoom(),
+// ZoomChange(), SetPan() nem WorldToScreenCustom(). Esses metodos disparam
+// eventos/globais nativos que derrubam o jogo quando o MapEntity singleton e
+// usado desta forma (access violation em 0x20, reproduzido em 1.9.0.42).
+// Zoom e pan sao aplicados diretamente no MapWidget, e a projecao dos pontos
+// e feita com a mesma aritmetica vanilla (Y invertido).
+//
+// Quando o mapa fullscreen abre, o vanilla fecha o nosso mapa (e um singleton).
 // O controlador detecta o OnMapClose e reabre o minimapa depois que o menu fecha.
 //
 // Sem .layout, sem GUID e sem textura externa.
@@ -46,14 +52,13 @@ class GPS_MiniMap
     }
 
     //------------------------------------------------------------------------------------------------
-    // Chamado pelo controlador quando o our config termina de abrir.
+    // Chamado pelo controlador quando o nosso config termina de abrir.
     void NotifyOpenComplete()
     {
         if (!m_bOpen)
             return;
 
         m_bReady = true;
-        Print("GPS MINIMAP: mapa pronto (zoom/pan habilitados)");
     }
 
     //------------------------------------------------------------------------------------------------
@@ -73,34 +78,23 @@ class GPS_MiniMap
 
         m_MapEntity = SCR_MapEntity.GetMapInstance();
         if (!m_MapEntity)
-        {
             return false;
-        }
 
         BaseGameMode gm = BaseGameMode.Cast(GetGame().GetGameMode());
         if (!gm)
-        {
             return false;
-        }
 
         SCR_MapConfigComponent cfgComp = SCR_MapConfigComponent.Cast(gm.FindComponent(SCR_MapConfigComponent));
         if (!cfgComp)
-        {
             return false;
-        }
 
         if (!CreateWidgets())
-        {
             return false;
-        }
-
 
         // Usa as camadas/propriedades reais do mundo (mesmo config do mapa de gadget).
         MapConfiguration cfg = m_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, cfgComp.GetGadgetMapConfig(), m_wRoot);
         if (!cfg)
-        {
             return false;
-        }
 
         cfg.MapEntityMode = EMapEntityMode.MINIMAP;
 
@@ -120,8 +114,7 @@ class GPS_MiniMap
 
         m_bOpen = true;
         m_bReady = false;
-
-        Print("GPS MINIMAP: aberta (MapEntity MINIMAP)");
+        m_bZoomSet = false;
         return true;
     }
 
@@ -133,9 +126,7 @@ class GPS_MiniMap
 
         WorkspaceWidget ws = GetGame().GetWorkspace();
         if (!ws)
-        {
             return false;
-        }
 
         int w = GPS_Config.MINIMAP_W;
         int h = GPS_Config.MINIMAP_H;
@@ -146,9 +137,7 @@ class GPS_MiniMap
         // Moldura: canto inferior direito.
         m_wRoot = ws.CreateWidget(WidgetType.PanelWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.04, 0.05, 0.04, 0.92), 0);
         if (!m_wRoot)
-        {
             return false;
-        }
 
         m_wRoot.SetName("GPS_MiniMap_Root");
         m_wRoot.SetZOrder(60);
@@ -285,32 +274,57 @@ class GPS_MiniMap
     // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
     void Update(vector pos, float heading, GPS_EnemyRadar radar)
     {
-        if (!m_bOpen || !m_bReady || !m_MapEntity)
+        if (!m_bOpen || !m_bReady || !m_MapEntity || !m_wMap)
             return;
 
-        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
-
-        // SetZoom so dispara UpdateZoomBounds/AssignViewLayer; uma vez basta.
+        // Zoom aplicado direto no MapWidget. SetZoom/ZoomChange do MapEntity
+        // disparam eventos nativos que crasham o jogo (ver cabecalho).
         if (!m_bZoomSet)
         {
-            m_MapEntity.SetZoom(zoom, true);
+            float ppu = m_wMap.PixelPerUnit();
+            if (ppu > 0.0001)
+                m_wMap.SetZoom(GPS_Config.MINIMAP_ZOOM_PPU / ppu);
             m_bZoomSet = true;
         }
 
-        // Centro do mapa = posicao do jogador (mesmo padrao de CenterMap do vanilla).
-        int sx, sy;
-        m_MapEntity.WorldToScreenCustom(pos[0], pos[2], sx, sy, zoom, false);
-        m_MapEntity.SetPan(sx, sy);
-
+        CenterOnPlayer(pos);
         DrawEnemies(radar, pos);
         DrawArrow(heading);
     }
 
     //------------------------------------------------------------------------------------------------
-    // Projeta os inimigos no minimapa em relação ao jogador (que fica no centro).
+    // Centraliza o frame do MapWidget no jogador usando SetOffsetPx.
+    // Mesma formula do WorldToScreenCustom vanilla, com o eixo Y invertido.
+    // GetScreenSize devolve pixels ja escalados por DPI; SetOffsetPx espera
+    // pixels escalados (como no vanilla: PosChange(DPIScale(panX), ...)).
+    protected void CenterOnPlayer(vector pos)
+    {
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+            return;
+
+        float w, h;
+        m_wMap.GetScreenSize(w, h);
+
+        vector sz = m_MapEntity.Size();
+        vector off = m_MapEntity.Offset();
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+
+        float sx = (pos[0] - off[0]) * zoom;
+        float sy = (sz[2] - pos[2] + off[2]) * zoom;
+
+        float panX = ws.DPIUnscale(w) * 0.5 - sx;
+        float panY = ws.DPIUnscale(h) * 0.5 - sy;
+
+        m_wMap.SetOffsetPx({ ws.DPIScale(panX), ws.DPIScale(panY), 0 });
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Projeta os inimigos no minimapa em relacao ao jogador (que fica no centro).
+    // So precisamos do DELTA: o offset e o tamanho do mundo se cancelam.
     protected void DrawEnemies(GPS_EnemyRadar radar, vector playerPos)
     {
-        if (!m_wOverlay || !m_EnemyDots || !m_MapEntity || !radar)
+        if (!m_wOverlay || !m_EnemyDots || !radar)
             return;
 
         float w, h;
@@ -318,12 +332,12 @@ class GPS_MiniMap
         float cx = w * 0.5;
         float cy = h * 0.5;
 
-        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
-        int px, py;
-        m_MapEntity.WorldToScreenCustom(playerPos[0], playerPos[2], px, py, zoom, false);
-
         WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+            return;
+
         float radius = GPS_Config.ENEMY_DOT_RADIUS;
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
         int count = radar.Count();
 
         for (int i = 0; i < m_EnemyDots.Count(); i++)
@@ -335,13 +349,13 @@ class GPS_MiniMap
             }
 
             vector p = radar.Get(i);
-            int ex, ey;
-            m_MapEntity.WorldToScreenCustom(p[0], p[2], ex, ey, zoom, false);
+            float dx = (p[0] - playerPos[0]) * zoom;
+            float dy = -(p[2] - playerPos[2]) * zoom; // eixo Y invertido no mapa
 
-            float sx = cx + ws.DPIScale(ex - px);
-            float sy = cy + ws.DPIScale(ey - py);
+            float sx = cx + ws.DPIScale(dx);
+            float sy = cy + ws.DPIScale(dy);
 
-            // Fora da moldura: não desenha (evita pontos em cima das barras).
+            // Fora da moldura: nao desenha (evita pontos em cima das barras).
             if (sx < -radius || sy < -radius || sx > w + radius || sy > h + radius)
             {
                 m_EnemyDots[i].m_Vertices = new array<float>();
