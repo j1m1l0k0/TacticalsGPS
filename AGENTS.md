@@ -63,16 +63,14 @@ Scripts/Game/GPS/
    Zoom e pan devem ser aplicados direto no `MapWidget`
    (`SetZoom`, `SetOffsetPx`), e a projeção dos pontos é feita por diferença
    de posição em relação ao jogador.
-2. **Tecla O sozinha ativa a bússola** (`GadgetWatch` / `MapToolWatch`).
-   O toggle dos outros jogadores é **CTRL+SHIFT+O**.
-3. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
+2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
    O controlador reabre o minimapa após o fechamento do menu.
-4. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-5. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
+3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
+4. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
-6. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
+5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
-7. No addon instalado, o `addon.gproj` precisa ficar direto em
+6. No addon instalado, o `addon.gproj` precisa ficar direto em
    `addons/TacticalGPS/` (um nível abaixo não funciona).
 
 ## Build e validação

@@ -44,7 +44,6 @@ TacticalGPS/
 | **CTRL+SHIFT+H** | Spawna helicóptero(s) e marca no mapa/minimapa |
 | **CTRL+SHIFT+Y** | Spawna os 3 tanques configurados e marca no mapa/minimapa |
 | **CTRL+SHIFT+O** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
-| **O** (sozinha) | Não é usada pelo mod — ativa a bússola do vanilla |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
@@ -222,8 +221,7 @@ nem imageset. Ajuste `MARKER_ICON_RADIUS`, `MARKER_OUTLINE_WIDTH`,
 ao passar o mouse.
 
 Pressione **CTRL+SHIFT+O** para ligar/desligar os **outros jogadores** no mapa:
-pontos ciano com o nome de cada um. A tecla **O** sozinha não é usada porque
-ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
+pontos ciano com o nome de cada um.
 
 **`GPS_Georeference`**
 - `CreateDefault()` — monta a referência lendo o tamanho real do mapa.
@@ -332,7 +330,6 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 - `map` é nome de tipo em EnforceScript; variáveis locais usam `mapEntity`.
 - `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo quando
   usados no minimapa; substituídos por chamadas diretas no `MapWidget`.
-- A tecla **O** sozinha ativa a bússola; o toggle passou para **CTRL+SHIFT+O**.
 
 ---
 
