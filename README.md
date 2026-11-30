@@ -20,13 +20,14 @@ TacticalGPS/
 ├── COMMANDS.md
 ├── Configs/
 │   └── System/
-│       ├── chimeraInputCommon.conf      # actions Numpad0..4
+│       ├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7
 │       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
         └── GPS/
             ├── Core/
             │   ├── GPS_Config.c            # constantes e calibração
+            │   ├── GPS_InfiniteAmmo.c      # munição infinita no servidor (Numpad7)
             │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
             ├── Geo/
             │   └── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
@@ -54,6 +55,7 @@ TacticalGPS/
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
+| **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
@@ -61,7 +63,7 @@ Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicóptero
 automaticamente no minimapa e no mapa fullscreen.
 
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
-`Numpad0` a `Numpad4`. As teclas são lidas como **actions do InputManager**,
+`Numpad0` a `Numpad4` e `Numpad7`. As teclas são lidas como **actions do InputManager**,
 definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
 `CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
 `Debug.KeyState()` não reporta teclas no executável retail do jogo.
@@ -208,7 +210,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → Numpad0..Numpad4 (SVD, bots, helis, tanques, outros)
+  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7 (SVD, bots, helis, tanques, outros, munição)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -287,10 +289,19 @@ pontos ciano com o nome de cada um.
 - `TryEquipRightHandItem()` + `BaseMagazineComponent.SetAmmoCount()` para
   equipar com magazine cheia e carregadores extras.
 
+**`GPS_InfiniteAmmo`** — atalho Numpad7:
+- O cliente pede o toggle por RPC; o servidor cuida da recarga (os setters de
+  munição só têm efeito no master).
+- `CallLater` repetido a cada `GPS_Config.AMMO_REFILL_INTERVAL_MS` (100 ms).
+- Recarrega armas e magazines do jogador, do veículo em que ele está e dos
+  helicópteros/blindados spawnados pelo mod; foguetes são repostos com
+  `RocketEjectorMuzzleComponent.ReloadBarrel()`.
+
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
 - `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — Numpad0 a
-  Numpad4 via `AddActionListener()` do InputManager, com cooldown de 0,3 s.
+  Numpad4 e Numpad7 via `AddActionListener()` do InputManager, com cooldown de
+  0,3 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
@@ -563,3 +574,35 @@ Limitações: a entrega é **local** (cliente). Em partida multiplayer
 autoritativa o servidor pode rejeitar a inserção no inventário; o ideal nesse
 caso é reproduzir a lógica como RPC no servidor. O atalho usa a tecla bruta,
 portanto não aparece no menu de controles do jogo.
+
+---
+
+## Munição infinita (Numpad7)
+
+Pressione **Numpad7** para ligar ou desligar a **munição infinita**. O estado
+aparece no título do HUD (`GPS TATICO // MUN INFINITA`).
+
+A recarga cobre:
+
+- **Suas armas**: magazine equipada, carregadores no inventário e munição de
+  qualquer veículo em que você esteja;
+- **Helicópteros** spawnados por Numpad2 (canhões e foguetes);
+- **Blindados** spawnados por Numpad3 (canhões e metralhadoras).
+
+Funcionamento:
+
+- `GPS_InfiniteAmmo.c` roda no **servidor**, porque
+  `BaseMagazineComponent.SetAmmoCount()` e
+  `RocketEjectorMuzzleComponent.ReloadBarrel()` só têm efeito no master.
+- O cliente envia o toggle por RPC (`RPC_GPS_ToggleInfiniteAmmo`) e recebe o
+  estado de volta para o HUD (`RPC_GPS_InfiniteAmmoState`).
+- Um `CallLater` repetido recarrega a cada `GPS_Config.AMMO_REFILL_INTERVAL_MS`
+  (100 ms = 10 Hz). Só escreve quando a contagem está abaixo do máximo, sem
+  trabalho por frame.
+- Foguetes não usam magazine: cada cano vazio recebe uma nova entidade via
+  `ReloadBarrel()`, no mesmo padrão do reabastecimento vanilla.
+
+Em partida multiplayer o toggle é por jogador para a munição pessoal, mas as
+viaturas spawnadas pelo mod são recarregadas para todos. A justificativa é a
+mesma dos bots e veículos: Reforger é server-authoritative, então spawnar ou
+alterar munição apenas no cliente não teria efeito.

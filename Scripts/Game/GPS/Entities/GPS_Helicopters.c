@@ -248,6 +248,9 @@ class GPS_Helicopters
             if (!heliRpl)
                 continue;
 
+            // Munição infinita (Numpad7) também vale para este helicóptero.
+            GPS_InfiniteAmmo.TrackVehicle(heli);
+
             // Piloto IA entra no assento e aguarda o jogador embarcar.
             SCR_AIGroup crewGroup;
             GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot, faction, crewGroup);

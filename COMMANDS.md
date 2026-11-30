@@ -5,7 +5,7 @@ InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
-> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`. Isso evita conflito com
+> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4` e `Numpad7`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
 
@@ -18,6 +18,7 @@ por `AddActionListener()` no script.
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
 | **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
+| **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
 
 Os comandos têm cooldown de 0,5 s e exigem uma entidade controlada, nenhum menu
@@ -68,6 +69,22 @@ pontos laranja. Os prefabs são configuráveis em `GPS_Config.c`.
 ### Numpad4 — Outros jogadores
 Liga/desliga os pontos ciano dos outros jogadores no mapa e no minimapa. O
 estado é invertido a cada pressionamento.
+
+### Numpad7 — Munição infinita
+Liga/desliga munição infinita para:
+
+- **você**: magazine equipada, carregadores extras e munição do veículo em que
+  estiver;
+- **helicópteros** (Numpad2): canhões e foguetes;
+- **blindados** (Numpad3): canhões e metralhadoras.
+
+O título do HUD mostra `MUN INFINITA` quando está ligado. A recarga roda no
+**servidor** a cada 100 ms (`GPS_Config.AMMO_REFILL_INTERVAL_MS`), porque os
+setters de munição só funcionam no master. O cliente só envia o toggle por RPC.
+Foguetes são repostos com `RocketEjectorMuzzleComponent.ReloadBarrel()`.
+
+> Em multiplayer o toggle é por jogador para a munição pessoal; as viaturas
+> spawnadas pelo mod são recarregadas para todos.
 
 ### M — Mapa fullscreen
 Tecla vanilla do jogo. Ao abrir o mapa, o minimapa é fechado e reaberto

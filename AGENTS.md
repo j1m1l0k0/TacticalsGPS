@@ -9,25 +9,29 @@ latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
 Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
 verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
 tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
-helicópteros, spawnar tanques e alternar os outros jogadores.
+helicópteros, spawnar tanques, alternar os outros jogadores e ligar munição
+infinita (jogador, helicópteros e tanques) pelo Numpad7.
 
 Restrições de produto:
 
 - **Sem `.layout`**, sem GUIDs no código-fonte e sem GameMode customizado.
 - Tudo é criado por script (`WorkspaceWidget.CreateWidget`, `CanvasWidget`).
 - Nada de loop pesado por frame: todo o trabalho passa por
-  `GPS_Config.UPDATE_INTERVAL` (0.1 s = 10 Hz).
+  `GPS_Config.UPDATE_INTERVAL` (0.1 s = 10 Hz). A munição infinita usa um
+  `CallLater` repetido no servidor com `GPS_Config.AMMO_REFILL_INTERVAL_MS`
+  (100 ms), no mesmo intervalo.
 - Documentação em PT-BR e **sem caminhos absolutos** no `README.md`.
 
 ## Estrutura
 
 ```
 Configs/System/
-├── chimeraInputCommon.conf      # actions Numpad0..4 (override pelo GUID vanilla)
+├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7 (override pelo GUID vanilla)
 └── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
 │   ├── GPS_Config.c            # constantes e calibração
+│   ├── GPS_InfiniteAmmo.c      # munição infinita no servidor (Numpad7)
 │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ├── Geo/
 │   └── GPS_Geo.c               # mundo <-> lat/lon + formatação
@@ -99,6 +103,11 @@ Scripts/Game/GPS/
    `SCR_AIGroupUtilityComponent` detecta `IN_VEHICLE` em `OnAgentAdded` e registra
    o veículo (subgrupo/fireteam). Sem isso a tripulação ocupa o assento mas não
    recebe a tarefa de dirigir.
+10. `BaseMagazineComponent.SetAmmoCount()` e
+   `RocketEjectorMuzzleComponent.ReloadBarrel()` só funcionam no **master**.
+   Munição infinita tem que ser recarregada no servidor via RPC; foguetes
+   precisam de uma entidade nova por cano (`SpawnEntityPrefab` + `ReloadBarrel`),
+   não de `SetAmmoCount`.
 
 ## Build e validação
 
@@ -133,7 +142,8 @@ Ao testar, verificar:
 - nenhum `SCRIPT (E)` no `script.log`/`error.log`;
 - `GPS` aparece no HUD e no mapa;
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
-- Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado).
+- Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado);
+  Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
 os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.

@@ -28,6 +28,7 @@ modded class SCR_PlayerController
     protected float m_fGPSTimer;
 
     protected bool m_bShowOthers;
+    protected bool m_bInfiniteAmmo;
     protected float m_fCommandCooldown;
     protected float m_fMiniMapReopen;
     protected float m_fMiniMapDelay;
@@ -132,7 +133,8 @@ modded class SCR_PlayerController
     //------------------------------------------------------------------------------------------------
     // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
     //   Numpad0 = SVD, Numpad1 = bots, Numpad2 = helicópteros,
-    //   Numpad3 = tanques, Numpad4 = outros jogadores.
+    //   Numpad3 = tanques, Numpad4 = outros jogadores,
+    //   Numpad7 = munição infinita (jogador, helicópteros e tanques).
     // Debug.KeyState() nao e alimentado no executavel retail, entao as teclas
     // sao lidas como actions do InputManager (config de input do addon).
     protected void RegisterCommands()
@@ -146,6 +148,7 @@ modded class SCR_PlayerController
         im.AddActionListener(GPS_Config.ACTION_HELICOPTERS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -160,6 +163,7 @@ modded class SCR_PlayerController
         im.RemoveActionListener(GPS_Config.ACTION_HELICOPTERS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -200,6 +204,10 @@ modded class SCR_PlayerController
             m_bShowOthers = !m_bShowOthers;
             if (m_GPSMarker)
                 m_GPSMarker.SetShowOthers(m_bShowOthers);
+        }
+        else if (actionName == GPS_Config.ACTION_INFINITE_AMMO)
+        {
+            RequestInfiniteAmmoToggle();
         }
     }
 
@@ -252,6 +260,12 @@ modded class SCR_PlayerController
     void RequestHeliTakeoff(RplId groupId)
     {
         Rpc(RPC_GPS_HeliTakeoff, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestInfiniteAmmoToggle()
+    {
+        Rpc(RPC_GPS_ToggleInfiniteAmmo);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -379,6 +393,26 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_ToggleInfiniteAmmo()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        bool enabled = GPS_InfiniteAmmo.ToggleForPlayer(GetPlayerId());
+        Rpc(RPC_GPS_InfiniteAmmoState, enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_InfiniteAmmoState(bool enabled)
+    {
+        m_bInfiniteAmmo = enabled;
+        if (m_GPSHud)
+            m_GPSHud.SetInfiniteAmmo(enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Detecta o embarque/desembarque do jogador e manda o grupo entrar no
     // mesmo veiculo (ou voltar a seguir a pe). Roda no cliente; a ordem e
     // executada no servidor via RPC.
@@ -457,6 +491,7 @@ modded class SCR_PlayerController
         m_bHudVisible = false;
         m_fGPSTimer = 0;
         m_bShowOthers = false;
+        m_bInfiniteAmmo = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
@@ -683,6 +718,7 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bGPSHasLastPos = false;
         m_bShowOthers = false;
+        m_bInfiniteAmmo = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;

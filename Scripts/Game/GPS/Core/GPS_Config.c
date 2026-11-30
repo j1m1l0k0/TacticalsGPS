@@ -25,6 +25,10 @@ class GPS_Config
     static const string ACTION_HELICOPTERS = "GPS_Helicopters";
     static const string ACTION_TANKS = "GPS_Tanks";
     static const string ACTION_OTHERS = "GPS_Others";
+    static const string ACTION_INFINITE_AMMO = "GPS_InfiniteAmmo";
+
+    // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
+    static const int AMMO_REFILL_INTERVAL_MS = 100;
 
     //------------------------------------------------------------------------------------------------
     // GEORREFERENCIAMENTO (CALIBRE AQUI)

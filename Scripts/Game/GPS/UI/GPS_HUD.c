@@ -121,6 +121,19 @@ class GPS_HUD
     }
 
     //------------------------------------------------------------------------------------------------
+    // Indicador da munição infinita (Numpad7) no título do HUD.
+    void SetInfiniteAmmo(bool enabled)
+    {
+        if (!m_wTitle)
+            return;
+
+        if (enabled)
+            m_wTitle.SetText("GPS TATICO  //  MUN INFINITA");
+        else
+            m_wTitle.SetText("GPS TATICO  //  FIX 3D");
+    }
+
+    //------------------------------------------------------------------------------------------------
     void Destroy()
     {
         if (m_wRoot)
