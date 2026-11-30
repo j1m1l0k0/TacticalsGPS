@@ -32,6 +32,9 @@ modded class SCR_PlayerController
     protected float m_fMiniMapReopen;
     protected float m_fMiniMapDelay;
 
+    // Veiculo em que o jogador estava no tick anterior (embarque automatico).
+    protected IEntity m_GPSLastVehicle;
+
     protected vector m_vGPSLastPos;
     protected bool m_bGPSHasLastPos;
 
@@ -201,6 +204,231 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    // RPC: o cliente pede o spawn/ordens; o servidor e quem cria e simula a IA.
+    // Sem isso, as entidades nascem apenas no cliente e ficam paradas.
+    //------------------------------------------------------------------------------------------------
+    void RequestBotsSpawn()
+    {
+        Rpc(RPC_GPS_SpawnBots);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestHelisSpawn()
+    {
+        Rpc(RPC_GPS_SpawnHelis);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestTanksSpawn()
+    {
+        Rpc(RPC_GPS_SpawnTanks);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestBotsBoard(RplId vehicleId)
+    {
+        if (!m_GPSBots)
+            return;
+
+        Rpc(RPC_GPS_BotsBoard, m_GPSBots.GetGroupId(), vehicleId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestBotsFollow()
+    {
+        if (!m_GPSBots)
+            return;
+
+        Rpc(RPC_GPS_BotsFollow, m_GPSBots.GetGroupId());
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestTankMove(RplId groupId, vector target)
+    {
+        Rpc(RPC_GPS_TankMove, groupId, target);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestHeliTakeoff(RplId groupId)
+    {
+        Rpc(RPC_GPS_HeliTakeoff, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_SpawnBots()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        array<RplId> botIds = {};
+        RplId groupId;
+        GPS_Bots.ServerSpawn(GetPlayerId(), botIds, groupId);
+        Rpc(RPC_GPS_BotsSpawned, botIds, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_SpawnTanks()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        array<RplId> tankIds = {};
+        array<RplId> groupIds = {};
+        GPS_Tanks.ServerSpawn(GetPlayerId(), tankIds, groupIds);
+        Rpc(RPC_GPS_TanksSpawned, tankIds, groupIds);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_SpawnHelis()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        array<RplId> heliIds = {};
+        array<RplId> groupIds = {};
+        GPS_Helicopters.ServerSpawn(GetPlayerId(), heliIds, groupIds);
+        Rpc(RPC_GPS_HelisSpawned, heliIds, groupIds);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_BotsSpawned(array<RplId> botIds, RplId groupId)
+    {
+        if (m_GPSBots)
+            m_GPSBots.ApplySpawn(botIds, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_TanksSpawned(array<RplId> tankIds, array<RplId> groupIds)
+    {
+        if (m_GPSTanks)
+            m_GPSTanks.ApplySpawn(tankIds, groupIds);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_HelisSpawned(array<RplId> heliIds, array<RplId> groupIds)
+    {
+        if (m_GPSHelicopters)
+            m_GPSHelicopters.ApplySpawn(heliIds, groupIds);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_BotsBoard(RplId groupId, RplId vehicleId)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        IEntity vehicle = GPS_AICrew.ResolveEntity(vehicleId);
+        if (!group || !vehicle)
+            return;
+
+        GPS_AICrew.OrderBoard(group, vehicle);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_BotsFollow(RplId groupId)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        if (!group)
+            return;
+
+        IEntity player = GetGame().GetPlayerManager().GetPlayerControlledEntity(GetPlayerId());
+        if (!player)
+            return;
+
+        GPS_AICrew.AddFollowWaypoint(group, player);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_TankMove(RplId groupId, vector target)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        if (!group)
+            return;
+
+        GPS_AICrew.MoveGroupTo(group, target, GPS_Config.TANK_FOLLOW_DISTANCE);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_HeliTakeoff(RplId groupId)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        if (!group)
+            return;
+
+        GPS_AICrew.DriveTo(group, group.GetOrigin(), GPS_Config.HELI_WANDER_DISTANCE);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Detecta o embarque/desembarque do jogador e manda o grupo entrar no
+    // mesmo veiculo (ou voltar a seguir a pe). Roda no cliente; a ordem e
+    // executada no servidor via RPC.
+    protected void UpdateBotBoarding(IEntity player)
+    {
+        if (!m_GPSBots || !m_GPSBots.IsSpawned())
+            return;
+
+        ChimeraCharacter character = ChimeraCharacter.Cast(player);
+        if (!character)
+            return;
+
+        IEntity vehicle = null;
+        if (character.IsInVehicle())
+        {
+            CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
+            if (access)
+                vehicle = access.GetVehicleIn(character);
+        }
+
+        if (vehicle == m_GPSLastVehicle)
+            return;
+
+        if (!vehicle)
+        {
+            m_GPSLastVehicle = null;
+            if (m_GPSBots.GetGroupId().IsValid())
+                RequestBotsFollow();
+            return;
+        }
+
+        // Espera o RPC de spawn voltar com o grupo antes de mandar embarcar.
+        if (!m_GPSBots.GetGroupId().IsValid())
+            return;
+
+        if (m_GPSBots.AllBotsInside(vehicle))
+        {
+            m_GPSLastVehicle = vehicle;
+            return;
+        }
+
+        RplComponent vehicleRpl = RplComponent.Cast(vehicle.FindComponent(RplComponent));
+        if (!vehicleRpl)
+            return;
+
+        m_GPSLastVehicle = vehicle;
+        RequestBotsBoard(vehicleRpl.Id());
+    }
+
+    //------------------------------------------------------------------------------------------------
     protected void InitGPS()
     {
         if (m_GPSHud)
@@ -213,6 +441,10 @@ modded class SCR_PlayerController
         m_GPSBots = new GPS_Bots();
         m_GPSHelicopters = new GPS_Helicopters();
         m_GPSTanks = new GPS_Tanks();
+
+        m_GPSBots.SetController(this);
+        m_GPSHelicopters.SetController(this);
+        m_GPSTanks.SetController(this);
 
         if (!m_GPSHud.Create())
         {
@@ -228,6 +460,7 @@ modded class SCR_PlayerController
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
+        m_GPSLastVehicle = null;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -296,11 +529,13 @@ modded class SCR_PlayerController
         if (m_GPSRadar)
             m_GPSRadar.Update(dt, player);
         if (m_GPSBots)
-            m_GPSBots.Update();
+            m_GPSBots.Update(player);
         if (m_GPSHelicopters)
-            m_GPSHelicopters.Update();
+            m_GPSHelicopters.Update(player, dt);
         if (m_GPSTanks)
-            m_GPSTanks.Update();
+            m_GPSTanks.Update(player, dt);
+
+        UpdateBotBoarding(player);
 
         PlayerManager pm = GetGame().GetPlayerManager();
         int localId = -1;
@@ -451,6 +686,7 @@ modded class SCR_PlayerController
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
+        m_GPSLastVehicle = null;
 
     }
 }

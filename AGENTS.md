@@ -90,6 +90,15 @@ Scripts/Game/GPS/
    em 1.9.0.42). Atalhos devem ser actions do `InputManager`: override de
    `chimeraInputCommon.conf` com o GUID vanilla, `ActionRefs +` no
    `CharacterMovementContext` e `AddActionListener()` no script.
+8. IA spawnada no cliente aparece, mas **não simula** (soldados/veículos ficam
+   parados). Bots, tanques e helicópteros devem ser criados no servidor via RPC
+   e devolvidos ao cliente como `array<RplId>`. Grupos de IA usados em ordens
+   precisam ter `RplComponent`: `Prefabs/AI/Groups/Group_Base.et` não tem, então
+   `GPS_AICrew.CreateGroup()` usa o prefab de grupo do `SCR_CommandingManagerComponent`.
+9. Para a IA dirigir, entre no veículo **antes** de adicionar o agente ao grupo:
+   `SCR_AIGroupUtilityComponent` detecta `IN_VEHICLE` em `OnAgentAdded` e registra
+   o veículo (subgrupo/fireteam). Sem isso a tripulação ocupa o assento mas não
+   recebe a tarefa de dirigir.
 
 ## Build e validação
 

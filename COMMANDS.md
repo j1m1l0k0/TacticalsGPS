@@ -43,19 +43,27 @@ carregadores extras. A entrega é local: servidores autoritários podem rejeitar
 a inserção no inventário (para multiplayer, mover para RPC no servidor).
 
 ### Numpad1 — Equipe de bots
-Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles seguem o jogador e
-aparecem como pontos verdes.
+Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles entram no grupo do
+jogador (ou um grupo jogável criado pelo mod, se a missão não tiver um) e
+seguem o jogador. Quando você entra em um veículo, recebem a ordem de embarcar
+no mesmo veículo; ao sair, voltam a seguir. Aparecem como pontos verdes.
 
 ### Numpad2 — Helicópteros
 Spawna 2 helicópteros de ataque a 20 m do jogador: **UH-1H gunship HE (EUA)** e
 **Mi-8MT gunship HE (URSS)**. Cada um com **piloto IA ativo** correspondente no
-assento de piloto. Marcados com pontos amarelos.
+assento de piloto. O piloto **espera você embarcar** e decola depois de
+`HELI_TAKEOFF_DELAY` segundos (tempo para os soldados do grupo entrarem).
+Marcados com pontos amarelos.
 
 ### Numpad3 — Blindados
-Spawna 3 blindados do vanilla (BTR-70, BRDM-2 e M1025) a 12 m do jogador. Os
-veículos ficam **parados** no local; o motorista IA apenas ocupa o assento, sem
-ordem de movimento. Marcados com pontos laranja. Os prefabs são configuráveis
-em `GPS_Config.c`.
+Spawna 3 blindados do vanilla (BTR-70, BRDM-2 e M1025) perto do jogador. Cada
+um tem **motorista tático**: o blindado segue você e para a 25 m; se você entrar
+no próprio blindado, o motorista não recebe ordem de movimento. Marcados com
+pontos laranja. Os prefabs são configuráveis em `GPS_Config.c`.
+
+> O spawn e as ordens de IA de Numpad1..3 são enviados por RPC e executados no
+> **servidor**. Entidades spawnadas apenas no cliente ficam paradas porque o
+> Arma Reforger é server-authoritative.
 
 ### Numpad4 — Outros jogadores
 Liga/desliga os pontos ciano dos outros jogadores no mapa e no minimapa. O

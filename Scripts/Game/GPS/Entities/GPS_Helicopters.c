@@ -3,20 +3,30 @@
 // Helicopteros de ataque spawnados pelo jogador e marcados no mapa/minimapa.
 // Alterna entre o UH-1H gunship (EUA) e o Mi-8MT gunship (URSS).
 //
-// Spawn local por script puro (Resource.Load + SpawnEntityPrefab), sem GUID.
-// O ResourceName completo vem do catalogo de entidades da faccao.
-// O piloto IA entra no assento e so recebe o waypoint de voo quando toda a
-// tripulacao estiver dentro da aeronave.
+// O spawn e as ordens rodam no SERVIDOR (RPC do GPS_PlayerController): IA
+// spawnada no cliente nao e simulada e fica parada.
+//
+// O piloto IA ocupa o assento e espera. Quando o JOGADOR embarca, o cliente
+// aguarda HELI_TAKEOFF_DELAY segundos (tempo para os soldados do grupo
+// embarcarem tambem) e pede ao servidor para decolar.
 //------------------------------------------------------------------------------------------------
 
 class GPS_Helicopters
 {
+    protected ref array<RplId> m_aHeliIds;
+    protected ref array<RplId> m_aGroupIds;
     protected ref array<IEntity> m_aHelis;
     protected ref array<vector> m_aPositions;
-    protected ref array<SCR_AIGroup> m_aCrewGroups;
-    protected ref array<int> m_aExpectedCrew;
+    protected ref array<float> m_aBoardedTimer;
     protected ref array<bool> m_aFlightStarted;
+    protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
+
+    //------------------------------------------------------------------------------------------------
+    void SetController(SCR_PlayerController controller)
+    {
+        m_Controller = controller;
+    }
 
     //------------------------------------------------------------------------------------------------
     bool IsSpawned()
@@ -41,12 +51,14 @@ class GPS_Helicopters
     }
 
     //------------------------------------------------------------------------------------------------
-    void Update()
+    void Update(IEntity player, float dt)
     {
-        if (!m_aPositions)
-            return;
+        Resolve();
 
+        if (!m_aPositions)
+            m_aPositions = new array<vector>();
         m_aPositions.Clear();
+
         for (int i = 0; i < m_aHelis.Count(); i++)
         {
             IEntity heli = m_aHelis[i];
@@ -54,41 +66,79 @@ class GPS_Helicopters
                 continue;
 
             m_aPositions.Insert(heli.GetOrigin());
+            UpdateTakeoff(i, heli, player, dt);
+        }
+    }
 
-            // O piloto so comeca a voar depois que a tripulacao embarcou.
-            if (i < m_aFlightStarted.Count() && !m_aFlightStarted[i] && IsCrewInside(heli, m_aExpectedCrew[i]))
+    //------------------------------------------------------------------------------------------------
+    protected void Resolve()
+    {
+        if (!m_aHelis)
+            m_aHelis = new array<IEntity>();
+
+        m_aHelis.Clear();
+        if (!m_aHeliIds)
+            return;
+
+        foreach (RplId id : m_aHeliIds)
+            m_aHelis.Insert(GPS_AICrew.ResolveEntity(id));
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // So decola depois que o jogador embarca (e a tripulacao tem tempo de entrar).
+    protected void UpdateTakeoff(int index, IEntity heli, IEntity player, float dt)
+    {
+        if (index < 0 || index >= m_aFlightStarted.Count())
+            return;
+        if (m_aFlightStarted[index])
+            return;
+
+        if (!IsPlayerInside(heli, player))
+        {
+            m_aBoardedTimer[index] = -1;
+            return;
+        }
+
+        if (m_aBoardedTimer[index] < 0)
+            m_aBoardedTimer[index] = GPS_Config.HELI_TAKEOFF_DELAY;
+        else if (m_aBoardedTimer[index] > 0)
+            m_aBoardedTimer[index] = m_aBoardedTimer[index] - dt;
+
+        if (m_aBoardedTimer[index] > 0)
+            return;
+
+        if (index < m_aGroupIds.Count())
+        {
+            RplId groupId = m_aGroupIds[index];
+            if (groupId && groupId.IsValid())
             {
-                if (i < m_aCrewGroups.Count() && m_aCrewGroups[i])
-                    GPS_AICrew.DriveTo(m_aCrewGroups[i], heli.GetOrigin(), GPS_Config.HELI_WANDER_DISTANCE);
-                m_aFlightStarted[i] = true;
+                if (m_Controller)
+                    m_Controller.RequestHeliTakeoff(groupId);
             }
         }
+
+        m_aFlightStarted[index] = true;
     }
 
     //------------------------------------------------------------------------------------------------
-    protected bool IsCrewInside(IEntity heli, int expected)
+    protected bool IsPlayerInside(IEntity heli, IEntity player)
     {
-        if (expected <= 0)
+        if (!player)
             return false;
 
-        BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(
-            heli.FindComponent(BaseCompartmentManagerComponent));
-        if (!mgr)
+        ChimeraCharacter character = ChimeraCharacter.Cast(player);
+        if (!character)
             return false;
 
-        int inside = 0;
-        array<BaseCompartmentSlot> compartments = {};
-        mgr.GetCompartments(compartments);
-        foreach (BaseCompartmentSlot comp : compartments)
-        {
-            if (comp.GetOccupant())
-                inside++;
-        }
+        CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
+        if (!access)
+            return false;
 
-        return inside >= expected;
+        return access.GetVehicleIn(character) == heli;
     }
 
     //------------------------------------------------------------------------------------------------
+    // Chamado no cliente. Apenas pede o spawn ao servidor.
     bool Spawn(IEntity player)
     {
         if (m_bSpawned)
@@ -96,11 +146,62 @@ class GPS_Helicopters
         if (!player)
             return false;
 
+        m_bSpawned = true;
+        m_aHeliIds = new array<RplId>();
+        m_aGroupIds = new array<RplId>();
         m_aHelis = new array<IEntity>();
         m_aPositions = new array<vector>();
-        m_aCrewGroups = new array<SCR_AIGroup>();
-        m_aExpectedCrew = new array<int>();
+        m_aBoardedTimer = new array<float>();
         m_aFlightStarted = new array<bool>();
+
+        if (m_Controller)
+            m_Controller.RequestHelisSpawn();
+
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado no cliente quando o servidor responde com os IDs replicados.
+    void ApplySpawn(array<RplId> heliIds, array<RplId> groupIds)
+    {
+        m_aHeliIds = heliIds;
+        m_aGroupIds = groupIds;
+        m_bSpawned = m_aHeliIds && m_aHeliIds.Count() > 0;
+
+        // Reinicia os temporizadores de decolagem para a quantidade recebida.
+        m_aBoardedTimer = new array<float>();
+        m_aFlightStarted = new array<bool>();
+        int count = 0;
+        if (m_aHeliIds)
+            count = m_aHeliIds.Count();
+        for (int i = 0; i < count; i++)
+        {
+            m_aBoardedTimer.Insert(-1);
+            m_aFlightStarted.Insert(false);
+        }
+
+        Resolve();
+        Update(null, 0);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // SERVIDOR: spawna os helicopteros e o piloto IA de cada um.
+    static void ServerSpawn(int playerId, out array<RplId> heliIds, out array<RplId> groupIds)
+    {
+        heliIds = {};
+        groupIds = {};
+
+        if (playerId < 1)
+            return;
+
+        IEntity player = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+        if (!player)
+            return;
+
+        Faction faction = null;
+        SCR_ChimeraCharacter playerChar = SCR_ChimeraCharacter.Cast(player);
+        if (playerChar)
+            faction = playerChar.GetFaction();
 
         vector origin = player.GetOrigin();
         BaseWorld world = GetGame().GetWorld();
@@ -143,34 +244,37 @@ class GPS_Helicopters
             if (!heli)
                 continue;
 
-            // Piloto IA entra no assento; o grupo recebe o waypoint de voo
-            // quando IsCrewInside() confirmar o embarque.
+            RplComponent heliRpl = RplComponent.Cast(heli.FindComponent(RplComponent));
+            if (!heliRpl)
+                continue;
+
+            // Piloto IA entra no assento e aguarda o jogador embarcar.
             SCR_AIGroup crewGroup;
-            AIAgent pilot = GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot, crewGroup);
+            GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot, faction, crewGroup);
 
-            int expectedCrew = 0;
-            if (pilot)
-                expectedCrew = 1;
+            RplId crewId = RplId.Invalid();
+            if (crewGroup)
+            {
+                RplComponent crewRpl = RplComponent.Cast(crewGroup.FindComponent(RplComponent));
+                if (crewRpl)
+                    crewId = crewRpl.Id();
+            }
 
-            m_aHelis.Insert(heli);
-            m_aCrewGroups.Insert(crewGroup);
-            m_aExpectedCrew.Insert(expectedCrew);
-            m_aFlightStarted.Insert(false);
+            heliIds.Insert(heliRpl.Id());
+            groupIds.Insert(crewId);
         }
-
-        m_bSpawned = true;
-        Update();
-        return m_aHelis.Count() > 0;
     }
 
     //------------------------------------------------------------------------------------------------
     void Destroy()
     {
+        m_aHeliIds = null;
+        m_aGroupIds = null;
         m_aHelis = null;
         m_aPositions = null;
-        m_aCrewGroups = null;
-        m_aExpectedCrew = null;
+        m_aBoardedTimer = null;
         m_aFlightStarted = null;
+        m_Controller = null;
         m_bSpawned = false;
     }
 }

@@ -122,6 +122,10 @@ class GPS_Config
     static const ResourceName BOT_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
     static const ResourceName BOT_GROUP_PREFAB = "Prefabs/AI/Groups/Group_Base.et";
 
+    // Waypoint vanilla "GetIn" (SCR_BoardingEntityWaypoint). Quando o jogador
+    // embarca em um veiculo, o grupo recebe este waypoint e entra junto.
+    static const string BOT_BOARD_WAYPOINT_PREFAB = "Prefabs/AI/Waypoints/AIWaypoint_GetIn.et";
+
     // Quantidade e distancia do spawn em relacao ao jogador.
     static const int BOT_COUNT = 4;
     static const float BOT_SPAWN_RADIUS = 8.0;
@@ -147,6 +151,10 @@ class GPS_Config
     // Distancia do waypoint de voo aplicado quando a tripulacao embarcou.
     static const float HELI_WANDER_DISTANCE = 1500.0;
 
+    // Tempo (s) que o piloto espera apos o jogador embarcar, para dar tempo
+    // de os soldados do grupo entrarem tambem, antes de decolar.
+    static const float HELI_TAKEOFF_DELAY = 8.0;
+
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
     static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
     static const ResourceName HELI_PILOT_PREFAB_USSR = "Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_HeliPilot.et";
@@ -170,9 +178,14 @@ class GPS_Config
     static const float TANK_DOT_RADIUS = 5.0;
     static const float TANK_DOT_RADIUS_MAP = 6.0;
 
-    // Motorista IA: entra no assento e mantem o blindado parado. Nao recebe
-    // waypoint de movimento.
+    // Motorista IA de cada blindado.
     static const ResourceName TANK_DRIVER_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Crew.et";
+
+    // Motorista tatico: o blindado segue o jogador e para quando chega perto.
+    // TANK_FOLLOW_DISTANCE tambem e o raio de conclusao do waypoint.
+    static const float TANK_FOLLOW_DISTANCE = 25.0;
+    static const float TANK_FOLLOW_INTERVAL = 3.0;            // s entre ordens
+    static const float TANK_FOLLOW_REFRESH_DISTANCE = 20.0;   // so reordena se o jogador andou isso
 
     //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (Numpad0)

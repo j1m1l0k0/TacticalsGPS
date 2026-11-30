@@ -50,9 +50,9 @@ TacticalGPS/
 | Tecla | Ação |
 |---|---|
 | **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
-| **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
+| **Numpad1** | Spawna 4 bots aliados no seu grupo, que obedecem aos comandos do jogo |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
-| **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) parados ao seu redor |
+| **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
@@ -448,19 +448,33 @@ categoria não são detectados.
 ## Equipe de bots aliados (Numpad1)
 
 Pressione **Numpad1** para spawnar uma equipe de **4 soldados IA** da sua
-facção, perto do jogador. Os bots recebem a facção do jogador, entram em um
-grupo de IA e recebem waypoint de seguir (`AIWaypoint_Follow`), para acompanhar
-o jogador durante a missão.
+facção, perto do jogador. O pedido vai por RPC até o servidor, que cria as
+entidades e a IA — spawnar no cliente faria os soldados aparecerem, mas ficarem
+parados, porque o Arma Reforger é server-authoritative.
 
-- `GPS_Bots.c` spawna os personagens com `Resource.Load()` + `SpawnEntityPrefab()`.
-- Os bots são adicionados a um `SCR_AIGroup`, ativados com `ActivateAI()` e
-  marcados como `CRITICAL` no orçamento de IA.
+Os bots entram no **grupo do jogador** (grupo *slave* da facção) e passam a
+obedecer ao menu de comandos do jogo — mover, atacar, embarcar e sair — tanto a
+pé quanto dentro de tanques ou helicópteros. Se a missão não der um grupo ao
+jogador, o mod cria um grupo jogável e o coloca nele; como último recurso, cria
+um grupo de IA ligado como subgrupo.
+
+Quando você embarca em um veículo, o cliente detecta a mudança e pede ao
+servidor um waypoint **`GetIn`** para aquele veículo; os soldados entram
+sozinhos. Ao desembarcar, voltam a seguir o jogador.
+
+- `GPS_Bots.c` guarda só os `RplId` recebidos do servidor; as posições dos
+  pontos verdes vêm das entidades replicadas.
+- No servidor os bots são ativados com `ActivateAI()` e adicionados ao grupo
+  slave via `AddAIToSlaveGroup()`; o waypoint de seguir é
+  `Prefabs/AI/Waypoints/AIWaypoint_Follow.et`.
+- O embarque automático usa `Prefabs/AI/Waypoints/AIWaypoint_GetIn.et`
+  (`SCR_BoardingEntityWaypoint`), o mesmo waypoint do comando "embarcar" vanilla.
 - No minimapa e no mapa fullscreen aparecem como **pontos verdes**.
-- Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`, `BOT_COUNT`,
-  `BOT_SPAWN_RADIUS`, `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
+- Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`,
+  `BOT_BOARD_WAYPOINT_PREFAB`, `BOT_COUNT`, `BOT_SPAWN_RADIUS`,
+  `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
 
-Limitações: spawn **local** (como a entrega da arma), uma vez por sessão; em
-multiplayer autoritativo pode ser rejeitado. O prefab padrão é
+O prefab padrão é
 `Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et` — em
 missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 
@@ -474,22 +488,25 @@ e marcá-los no minimapa e no mapa fullscreen: um **UH-1H gunship HE (EUA)** e u
 BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
 `Mi8MT_armed_gunship_HE.et`.
 
-- `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
-  Veículos exigem o `ResourceName` com GUID; o mod obtém esse nome em runtime no
-  **catálogo de entidades da facção** (`US.conf` / `USSR.conf`), então nenhum GUID
-  fica no código-fonte.
+- `GPS_Helicopters.c` pede o spawn por RPC; o **servidor** cria os veículos e o
+  piloto e devolve os `RplId` ao cliente. Veículos exigem o `ResourceName` com
+  GUID; o mod obtém esse nome em runtime no **catálogo de entidades da facção**
+  (`US.conf` / `USSR.conf`), então nenhum GUID fica no código-fonte.
 - Cada helicóptero recebe um **piloto IA ativo** do modelo correspondente
-  (`Character_US_HeliPilot.et` / `Character_USSR_HeliPilot.et`). O `GPS_AICrew.c`
-  reserva o compartimento e envia a action de embarque.
+  (`Character_US_HeliPilot.et` / `Character_USSR_HeliPilot.et`), colocado
+  diretamente no assento por `CompartmentAccessComponent.GetInVehicle()`.
+  O piloto **espera**: só decola depois que o jogador embarca, com um atraso de
+  `HELI_TAKEOFF_DELAY` segundos para os soldados do grupo entrarem também. A
+  decolagem é uma ordem enviada ao servidor, que cria um waypoint de movimento
+  para o grupo do piloto.
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
 - Ajustes em `GPS_Config.c`: `HELI_PREFAB_US`, `HELI_PREFAB_USSR`, `HELI_COUNT`,
   `HELI_SPAWN_RADIUS`, `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB_US`,
   `HELI_PILOT_PREFAB_USSR`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
 
-Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
-autoritativo multiplayer pode ser rejeitado. Troque os prefabs em `GPS_Config.c`
-se quiser outras variantes (por exemplo `UH1H_armed.et` ou `Mi8MT_armed.et`).
+Troque os prefabs em `GPS_Config.c` se quiser outras variantes (por exemplo
+`UH1H_armed.et` ou `Mi8MT_armed.et`).
 
 ---
 
@@ -497,25 +514,27 @@ se quiser outras variantes (por exemplo `UH1H_armed.et` ou `Mi8MT_armed.et`).
 
 Pressione **Numpad3** para spawnar 3 blindados do vanilla **ao seu redor**
 (**BTR-70**, **BRDM-2** e **M1025**) e marcá-los no minimapa e no mapa fullscreen.
-Os veículos ficam **parados** no local; o motorista IA só ocupa o assento, sem
-ordem de movimento.
+Cada veículo recebe um **motorista tático**: o soldado IA entra no assento de
+motorista e conduz o blindado atrás de você, parando a `TANK_FOLLOW_DISTANCE`
+metros. Se você entrar no próprio blindado, o motorista não recebe ordem.
 
 Os antigos prefabs `M1A1.et`, `T72A.et` e `T72B.et` **não existem no jogo base**
 e por isso nunca spawnavam. O `GPS_PrefabResolver.c` resolve o ResourceName
 completo (com GUID) no catálogo de entidades da facção — o mesmo mecanismo
 usado pelos helicópteros.
 
-- `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID no código.
+- `GPS_Tanks.c` pede o spawn por RPC e o servidor cria os blindados e o
+  motorista de cada um; o cliente só acompanha os marcadores e envia a ordem de
+  seguir quando você se afasta mais que `TANK_FOLLOW_REFRESH_DISTANCE`.
 - A posição é relida a cada tick, então o marcador acompanha o blindado se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos laranja**.
 - Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_FACTION_1/2/3`, `TANK_COUNT`,
   `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DRIVER_PREFAB`,
+  `TANK_FOLLOW_DISTANCE`, `TANK_FOLLOW_INTERVAL`, `TANK_FOLLOW_REFRESH_DISTANCE`,
   `TANK_DOT_RADIUS`, `TANK_DOT_RADIUS_MAP`.
 
-Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
-autoritativo multiplayer pode ser rejeitado. Os prefabs padrão são configuráveis
-em `GPS_Config.c` e devem existir no jogo/mods carregados; se um prefab não
-existir, ele é ignorado no spawn.
+Os prefabs padrão são configuráveis em `GPS_Config.c` e devem existir no jogo/mods
+carregados; se um prefab não existir, ele é ignorado no spawn.
 
 ---
 

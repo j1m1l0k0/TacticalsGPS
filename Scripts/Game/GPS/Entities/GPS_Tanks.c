@@ -2,19 +2,30 @@
 // GPS_Tanks.c
 // Blindados spawnados pelo jogador e marcados no mapa/minimapa.
 //
-// Spawn local por script puro (Resource.Load + SpawnEntityPrefab), sem GUID.
-// O ResourceName completo vem do catalogo de entidades da faccao, pois os
-// veiculos blindados do vanilla exigem GUID para spawnar.
+// O spawn e as ordens rodam no SERVIDOR (RPC do GPS_PlayerController): IA
+// spawnada no cliente nao e simulada e fica parada.
 //
-// Os blindados nascem em volta do jogador e ficam PARADOS: o motorista IA
-// apenas ocupa o assento, sem waypoint de movimento.
+// Cada blindado recebe um MOTORISTA TATICO: o soldado IA entra no assento de
+// motorista e conduz o veiculo atras do jogador, parando quando chega perto.
+// O cliente apenas pede a ordem quando o jogador se afasta.
 //------------------------------------------------------------------------------------------------
 
 class GPS_Tanks
 {
+    protected ref array<RplId> m_aTankIds;
+    protected ref array<RplId> m_aGroupIds;
     protected ref array<IEntity> m_aTanks;
     protected ref array<vector> m_aPositions;
+    protected ref array<vector> m_aOrderTarget;
+    protected ref array<float> m_aOrderTimer;
+    protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
+
+    //------------------------------------------------------------------------------------------------
+    void SetController(SCR_PlayerController controller)
+    {
+        m_Controller = controller;
+    }
 
     //------------------------------------------------------------------------------------------------
     bool IsSpawned()
@@ -39,17 +50,150 @@ class GPS_Tanks
     }
 
     //------------------------------------------------------------------------------------------------
-    void Update()
+    void Update(IEntity player, float dt)
     {
+        Resolve();
+
         if (!m_aPositions)
+            m_aPositions = new array<vector>();
+        m_aPositions.Clear();
+
+        for (int i = 0; i < m_aTanks.Count(); i++)
+        {
+            IEntity tank = m_aTanks[i];
+            if (!tank)
+                continue;
+
+            m_aPositions.Insert(tank.GetOrigin());
+            UpdateDriverOrder(i, player, dt);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void Resolve()
+    {
+        if (!m_aTanks)
+            m_aTanks = new array<IEntity>();
+
+        m_aTanks.Clear();
+        if (!m_aTankIds)
             return;
 
-        m_aPositions.Clear();
-        foreach (IEntity tank : m_aTanks)
+        foreach (RplId id : m_aTankIds)
+            m_aTanks.Insert(GPS_AICrew.ResolveEntity(id));
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Motorista tatico: dirige o blindado ate o jogador e para a 25 m.
+    protected void UpdateDriverOrder(int index, IEntity player, float dt)
+    {
+        if (!player || index < 0 || index >= m_aTanks.Count())
+            return;
+        if (!m_aGroupIds || index >= m_aGroupIds.Count())
+            return;
+
+        IEntity tank = m_aTanks[index];
+        if (!tank)
+            return;
+
+        RplId groupId = m_aGroupIds[index];
+        if (!groupId || !groupId.IsValid())
+            return;
+
+        // Jogador dentro deste blindado: nao da ordem de movimento.
+        if (IsPlayerInside(tank, player))
+            return;
+
+        if (!m_aOrderTimer)
+            m_aOrderTimer = new array<float>();
+        if (index >= m_aOrderTimer.Count())
+            m_aOrderTimer.Insert(0);
+
+        if (m_aOrderTimer[index] > 0)
         {
-            if (tank)
-                m_aPositions.Insert(tank.GetOrigin());
+            m_aOrderTimer[index] = m_aOrderTimer[index] - dt;
+            return;
         }
+
+        vector tankPos = tank.GetOrigin();
+        vector target = player.GetOrigin();
+
+        float dx = target[0] - tankPos[0];
+        float dz = target[2] - tankPos[2];
+        float dist = Math.Sqrt(dx * dx + dz * dz);
+
+        // Ja esta perto: fica parado.
+        if (dist <= GPS_Config.TANK_FOLLOW_DISTANCE)
+            return;
+
+        if (!m_aOrderTarget)
+            m_aOrderTarget = new array<vector>();
+        if (index >= m_aOrderTarget.Count())
+            m_aOrderTarget.Insert(tankPos);
+
+        // Evita reenviar a mesma ordem enquanto o jogador nao se afastar.
+        vector last = m_aOrderTarget[index];
+        float lx = target[0] - last[0];
+        float lz = target[2] - last[2];
+        if (Math.Sqrt(lx * lx + lz * lz) < GPS_Config.TANK_FOLLOW_REFRESH_DISTANCE)
+        {
+            m_aOrderTimer[index] = GPS_Config.TANK_FOLLOW_INTERVAL;
+            return;
+        }
+
+        if (m_Controller)
+            m_Controller.RequestTankMove(groupId, target);
+
+        m_aOrderTarget[index] = target;
+        m_aOrderTimer[index] = GPS_Config.TANK_FOLLOW_INTERVAL;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected bool IsPlayerInside(IEntity vehicle, IEntity player)
+    {
+        ChimeraCharacter character = ChimeraCharacter.Cast(player);
+        if (!character)
+            return false;
+
+        CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
+        if (!access)
+            return false;
+
+        return access.GetVehicleIn(character) == vehicle;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado no cliente. Apenas pede o spawn ao servidor.
+    bool Spawn(IEntity player)
+    {
+        if (m_bSpawned)
+            return true;
+        if (!player)
+            return false;
+
+        m_bSpawned = true;
+        m_aTankIds = new array<RplId>();
+        m_aGroupIds = new array<RplId>();
+        m_aTanks = new array<IEntity>();
+        m_aPositions = new array<vector>();
+        m_aOrderTarget = new array<vector>();
+        m_aOrderTimer = new array<float>();
+
+        if (m_Controller)
+            m_Controller.RequestTanksSpawn();
+
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado no cliente quando o servidor responde com os IDs replicados.
+    void ApplySpawn(array<RplId> tankIds, array<RplId> groupIds)
+    {
+        m_aTankIds = tankIds;
+        m_aGroupIds = groupIds;
+        m_bSpawned = m_aTankIds && m_aTankIds.Count() > 0;
+        Resolve();
+        Update(null, 0);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -63,22 +207,33 @@ class GPS_Tanks
     }
 
     //------------------------------------------------------------------------------------------------
-    bool Spawn(IEntity player)
+    // SERVIDOR: spawna os blindados e o motorista tatico de cada um.
+    static void ServerSpawn(int playerId, out array<RplId> tankIds, out array<RplId> groupIds)
     {
-        if (m_bSpawned)
-            return true;
-        if (!player)
-            return false;
+        tankIds = {};
+        groupIds = {};
 
-        m_aTanks = new array<IEntity>();
-        m_aPositions = new array<vector>();
+        if (playerId < 1)
+            return;
+
+        IEntity player = GetGame().GetPlayerManager().GetPlayerControlledEntity(playerId);
+        if (!player)
+            return;
+
+        Faction faction = null;
+        SCR_ChimeraCharacter playerChar = SCR_ChimeraCharacter.Cast(player);
+        if (playerChar)
+            faction = playerChar.GetFaction();
 
         vector origin = player.GetOrigin();
         BaseWorld world = GetGame().GetWorld();
 
         for (int i = 0; i < GPS_Config.TANK_COUNT; i++)
         {
-            ResourceName prefab = GetPrefab(i);
+            ResourceName prefab = GetPrefabStatic(i);
+            if (prefab == "")
+                continue;
+
             Resource tankRes = Resource.Load(prefab);
             if (!tankRes || !tankRes.IsValid())
                 continue;
@@ -100,24 +255,48 @@ class GPS_Tanks
             if (!tank)
                 continue;
 
-            // Motorista IA apenas ocupa o assento. Sem waypoint, o blindado
-            // permanece parado ao lado do jogador.
+            RplComponent tankRpl = RplComponent.Cast(tank.FindComponent(RplComponent));
+            if (!tankRpl)
+                continue;
+
+            // Motorista tatico no assento. O waypoint de seguir e emitido
+            // pelo cliente quando o jogador se afastar.
             SCR_AIGroup crewGroup;
-            GPS_AICrew.PutInVehicle(tank, GPS_Config.TANK_DRIVER_PREFAB, EAICompartmentType.Pilot, crewGroup);
+            GPS_AICrew.PutInVehicle(tank, GPS_Config.TANK_DRIVER_PREFAB, EAICompartmentType.Pilot, faction, crewGroup);
 
-            m_aTanks.Insert(tank);
+            RplId crewId = RplId.Invalid();
+            if (crewGroup)
+            {
+                RplComponent crewRpl = RplComponent.Cast(crewGroup.FindComponent(RplComponent));
+                if (crewRpl)
+                    crewId = crewRpl.Id();
+            }
+
+            tankIds.Insert(tankRpl.Id());
+            groupIds.Insert(crewId);
         }
+    }
 
-        m_bSpawned = true;
-        Update();
-        return m_aTanks.Count() > 0;
+    //------------------------------------------------------------------------------------------------
+    protected static ResourceName GetPrefabStatic(int index)
+    {
+        if (index == 0)
+            return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_1, GPS_Config.TANK_PREFAB_1);
+        if (index == 1)
+            return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_2, GPS_Config.TANK_PREFAB_2);
+        return GPS_PrefabResolver.Resolve(GPS_Config.TANK_FACTION_3, GPS_Config.TANK_PREFAB_3);
     }
 
     //------------------------------------------------------------------------------------------------
     void Destroy()
     {
+        m_aTankIds = null;
+        m_aGroupIds = null;
         m_aTanks = null;
         m_aPositions = null;
+        m_aOrderTarget = null;
+        m_aOrderTimer = null;
+        m_Controller = null;
         m_bSpawned = false;
     }
 }

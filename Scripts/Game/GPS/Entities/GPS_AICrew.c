@@ -1,23 +1,39 @@
 //------------------------------------------------------------------------------------------------
 // GPS_AICrew.c
-// Tripulacao IA para os veiculos spawnados pelo jogador.
+// Tripulacao IA e helpers de IA usados pelo mod.
+//
+// IMPORTANTE: o Arma Reforger e server-authoritative. Soldados e veiculos
+// spawnados no cliente existem apenas no cliente e NAO sao simulados pela IA
+// (ficam parados, sem reacao). Por isso todo spawn/ordem daqui roda no SERVIDOR
+// (via RPC do GPS_PlayerController) e as entidades sao replicadas aos clientes.
 //
 // O soldado e spawnado por prefab, tem IA ativada, entra num grupo proprio e
 // e colocado DIRETAMENTE no compartimento de piloto/motorista com
 // CompartmentAccessComponent.GetInVehicle() - o mesmo caminho usado pelo
-// vanilla em BaseCompartmentSlot. Depois recebe um waypoint de movimento.
-//
-// Nao usamos mais mensagem "get in" com reserva manual de compartimento: a
-// reacao da IA ignora compartimentos ja reservados (SCR_AIGoalReaction.c),
-// o que deixava o piloto parado ao lado do veiculo.
+// vanilla em BaseCompartmentSlot.
 //------------------------------------------------------------------------------------------------
 
 class GPS_AICrew
 {
     //------------------------------------------------------------------------------------------------
+    // Resolve uma entidade replicada a partir do RplId recebido por RPC.
+    static IEntity ResolveEntity(RplId id)
+    {
+        if (!id || !id.IsValid())
+            return null;
+
+        RplComponent rpl = RplComponent.Cast(Replication.FindItem(id));
+        if (!rpl)
+            return null;
+
+        return rpl.GetEntity();
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Coloca um soldado IA no compartimento de piloto/motorista do veiculo.
-    // role: Pilot (helicoptero/tanque) ou Turret (atirador de torre).
-    static AIAgent PutInVehicle(IEntity vehicle, ResourceName prefab, EAICompartmentType role, out SCR_AIGroup outGroup)
+    // role: Pilot (helicoptero/blindado) ou Turret (atirador de torre).
+    // Deve ser chamado no SERVIDOR.
+    static AIAgent PutInVehicle(IEntity vehicle, ResourceName prefab, EAICompartmentType role, Faction faction, out SCR_AIGroup outGroup)
     {
         outGroup = null;
         if (!vehicle)
@@ -37,7 +53,6 @@ class GPS_AICrew
         if (!ch)
             return null;
 
-        Faction faction = SCR_PlayerController.GetLocalControlledEntityFaction();
         if (faction)
         {
             FactionAffiliationComponent fac = FactionAffiliationComponent.Cast(ch.FindComponent(FactionAffiliationComponent));
@@ -50,17 +65,9 @@ class GPS_AICrew
             return null;
 
         ctrl.ActivateAI();
-        AIAgent agent = ctrl.GetAIAgent();
+        AIAgent agent = ctrl.GetControlAIAgent();
         if (!agent)
             return null;
-
-        // Grupo proprio: a tripulacao nao segue a equipe de bots do jogador.
-        SCR_AIGroup group = CreateGroup(pos, faction);
-        if (group)
-        {
-            group.AddAgent(agent);
-            outGroup = group;
-        }
 
         // Compartimento desejado.
         ECompartmentType wanted = ECompartmentType.PILOT;
@@ -92,13 +99,24 @@ class GPS_AICrew
         bool boarded = false;
         if (slot)
         {
-            CompartmentAccessComponent access = CompartmentAccessComponent.Cast(
-                ch.FindComponent(CompartmentAccessComponent));
+            CompartmentAccessComponent access = ch.GetCompartmentAccessComponent();
             ChimeraWorld world = GetGame().GetWorld();
             bool paused = world && world.IsGameTimePaused();
 
             if (access)
                 boarded = access.GetInVehicle(vehicle, slot, true, -1, ECloseDoorAfterActions.INVALID, paused);
+        }
+
+        // O grupo e criado DEPOIS do embarque de proposito: ao adicionar o
+        // agente, o SCR_AIGroupUtilityComponent detecta o estado IN_VEHICLE e
+        // registra o veiculo no grupo (subgrupo/fireteam). Sem esse registro a
+        // IA ocupa o assento mas nao recebe a tarefa de dirigir.
+        SCR_AIGroup group = CreateGroup(pos, faction);
+        if (group)
+        {
+            group.ActivateAI();
+            group.AddAgent(agent);
+            outGroup = group;
         }
 
         // Fallback: avisa a IA para entrar (a reacao reserva o assento sozinha).
@@ -113,16 +131,22 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
-    static AIAgent PutInVehicle(IEntity vehicle, ResourceName prefab, EAICompartmentType role)
+    // Cria um grupo de IA no servidor. O grupo e replicado aos clientes.
+    static SCR_AIGroup CreateGroup(vector pos, Faction faction)
     {
-        SCR_AIGroup ignored;
-        return PutInVehicle(vehicle, prefab, role, ignored);
-    }
+        // O prefab de grupo usado pelo comando vanilla e replicado. O
+        // Group_Base.et simples nao tem RplComponent, entao seu RplId fica
+        // invalido e o cliente nao consegue mandar ordens para o grupo.
+        ResourceName prefabName = GPS_Config.BOT_GROUP_PREFAB;
+        SCR_CommandingManagerComponent commanding = SCR_CommandingManagerComponent.GetInstance();
+        if (commanding)
+        {
+            ResourceName commandPrefab = commanding.GetGroupPrefab();
+            if (commandPrefab != "")
+                prefabName = commandPrefab;
+        }
 
-    //------------------------------------------------------------------------------------------------
-    protected static SCR_AIGroup CreateGroup(vector pos, Faction faction)
-    {
-        Resource groupRes = Resource.Load(GPS_Config.BOT_GROUP_PREFAB);
+        Resource groupRes = Resource.Load(prefabName);
         if (!groupRes || !groupRes.IsValid())
             return null;
 
@@ -141,15 +165,115 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
+    // Remove todas as ordens pendentes do grupo. Usado antes de emitir uma
+    // nova ordem (seguir o jogador, embarcar, mover).
+    static void ClearWaypoints(SCR_AIGroup group)
+    {
+        if (!group)
+            return;
+
+        array<AIWaypoint> waypoints = {};
+        group.GetWaypoints(waypoints);
+        foreach (AIWaypoint wp : waypoints)
+        {
+            if (wp)
+                group.RemoveWaypoint(wp);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Waypoint "Follow" do vanilla: faz o grupo seguir uma entidade.
+    // Spawn LOCAL (o vanilla usa SpawnEntityPrefabLocal para waypoints); o
+    // waypoint precisa existir no mundo onde a IA e simulada (servidor).
+    static bool AddFollowWaypoint(SCR_AIGroup group, IEntity target)
+    {
+        if (!group || !target)
+            return false;
+
+        Resource wpRes = Resource.Load("Prefabs/AI/Waypoints/AIWaypoint_Follow.et");
+        if (!wpRes || !wpRes.IsValid())
+            return false;
+
+        ClearWaypoints(group);
+
+        EntitySpawnParams params = new EntitySpawnParams();
+        params.TransformMode = ETransformMode.WORLD;
+        params.Transform[3] = target.GetOrigin();
+
+        SCR_EntityWaypoint wp = SCR_EntityWaypoint.Cast(
+            GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
+        if (!wp)
+            return false;
+
+        wp.SetEntity(target);
+        wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
+        group.AddWaypoint(wp);
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Waypoint "GetIn" do vanilla (SCR_BoardingEntityWaypoint): faz o grupo
+    // embarcar no veiculo informado.
+    static bool OrderBoard(SCR_AIGroup group, IEntity vehicle)
+    {
+        if (!group || !vehicle)
+            return false;
+
+        Resource wpRes = Resource.Load(GPS_Config.BOT_BOARD_WAYPOINT_PREFAB);
+        if (!wpRes || !wpRes.IsValid())
+            return false;
+
+        ClearWaypoints(group);
+
+        EntitySpawnParams params = new EntitySpawnParams();
+        params.TransformMode = ETransformMode.WORLD;
+        params.Transform[3] = vehicle.GetOrigin();
+
+        SCR_BoardingEntityWaypoint wp = SCR_BoardingEntityWaypoint.Cast(
+            GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
+        if (!wp)
+            return false;
+
+        wp.SetEntity(vehicle);
+        wp.SetCompletionRadius(6.0);
+        wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
+        group.AddWaypoint(wp);
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Ordena o grupo a se mover ate um ponto, substituindo as ordens anteriores.
+    static bool MoveGroupTo(SCR_AIGroup group, vector target, float completionRadius)
+    {
+        if (!group)
+            return false;
+
+        Resource wpRes = Resource.Load("Prefabs/AI/Waypoints/AIWaypoint_Move.et");
+        if (!wpRes || !wpRes.IsValid())
+            return false;
+
+        ClearWaypoints(group);
+
+        EntitySpawnParams params = new EntitySpawnParams();
+        params.TransformMode = ETransformMode.WORLD;
+        params.Transform[3] = target;
+
+        AIWaypoint wp = AIWaypoint.Cast(
+            GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
+        if (!wp)
+            return false;
+
+        wp.SetCompletionRadius(completionRadius);
+        group.AddWaypoint(wp);
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Faz o grupo ir ate um ponto afastado — usado para o piloto de
     // helicoptero decolar em vez de ficar parado.
     static void DriveTo(SCR_AIGroup group, vector from, float distance)
     {
         if (!group)
-            return;
-
-        Resource wpRes = Resource.Load("Prefabs/AI/Waypoints/AIWaypoint_Move.et");
-        if (!wpRes || !wpRes.IsValid())
             return;
 
         float ang = Math.RandomFloat(0, 360) * Math.DEG2RAD;
@@ -158,18 +282,9 @@ class GPS_AICrew
         float y = from[1];
         BaseWorld world = GetGame().GetWorld();
         if (world)
-            y = world.GetSurfaceY(x, z) + 80.0; // altitude de voo para helicopteros
+            y = world.GetSurfaceY(x, z) + 150.0; // altitude de voo para helicopteros
 
-        EntitySpawnParams params = new EntitySpawnParams();
-        params.TransformMode = ETransformMode.WORLD;
         vector target = { x, y, z };
-        params.Transform[3] = target;
-
-        AIWaypoint wp = AIWaypoint.Cast(GetGame().SpawnEntityPrefab(wpRes, GetGame().GetWorld(), params));
-        if (!wp)
-            return;
-
-        wp.SetCompletionRadius(50.0);
-        group.AddWaypoint(wp);
+        MoveGroupTo(group, target, 50.0);
     }
 }
