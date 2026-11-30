@@ -23,17 +23,22 @@ Restrições de produto:
 
 ```
 Scripts/Game/GPS/
-├── GPS_Config.c            # constantes e calibração
-├── GPS_Geo.c               # mundo <-> lat/lon + formatação
-├── GPS_HUD.c               # HUD procedural
-├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
-├── GPS_MiniMap.c           # minimapa estilo GTA
-├── GPS_EnemyRadar.c        # varredura de NPCs hostis
-├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
-├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
-├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
-├── GPS_Gear.c              # Numpad0 (SVD com mira e munição)
-└── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
+├── Core/
+│   ├── GPS_Config.c            # constantes e calibração
+│   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
+├── Geo/
+│   └── GPS_Geo.c               # mundo <-> lat/lon + formatação
+├── UI/
+│   ├── GPS_HUD.c               # HUD procedural
+│   ├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
+│   └── GPS_MiniMap.c           # minimapa estilo GTA
+├── Entities/
+│   ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
+│   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
+│   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
+│   └── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+└── Gear/
+    └── GPS_Gear.c              # Numpad0 (SVD com mira e munição)
 ```
 
 `afsd-scripts/` contém uma cópia dos fontes de referência da API do jogo.

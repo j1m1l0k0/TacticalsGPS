@@ -20,17 +20,22 @@ TacticalGPS/
 └── Scripts/
     └── Game/
         └── GPS/
-            ├── GPS_Config.c            # constantes e calibração
-            ├── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
-            ├── GPS_HUD.c               # HUD procedural (sem .layout)
-            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
-            ├── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
-            ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
-            ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
-            ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
-            ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
-            ├── GPS_Gear.c              # entrega da SVD por Numpad0
-            └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
+            ├── Core/
+            │   ├── GPS_Config.c            # constantes e calibração
+            │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
+            ├── Geo/
+            │   └── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
+            ├── UI/
+            │   ├── GPS_HUD.c               # HUD procedural (sem .layout)
+            │   ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
+            │   └── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
+            ├── Entities/
+            │   ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
+            │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
+            │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
+            │   └── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+            └── Gear/
+                └── GPS_Gear.c              # entrega da SVD por Numpad0
 ```
 
 ---
@@ -162,7 +167,7 @@ Logs ficam em
 
 Everon e Arland são ilhas **fictícias**: não existe latitude/longitude oficial.
 O mod usa uma georreferência **afim** (retângulo alinhado aos eixos) definida por
-dois cantos opostos. Edite `Scripts/Game/GPS/GPS_Config.c`:
+dois cantos opostos. Edite `Scripts/Game/GPS/Core/GPS_Config.c`:
 
 | Constante | Significado |
 |---|---|
@@ -376,7 +381,7 @@ Minimapa retangular no canto inferior direito, estilo da imagem de referência:
 
 Funcionamento:
 
-- `GPS_MiniMap.c` cria todos os widgets por script (sem `.layout` e sem GUID).
+- `GPS/UI/GPS_MiniMap.c` cria todos os widgets por script (sem `.layout` e sem GUID).
 - `SCR_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, ...)` reaproveita o
   config de mapa do GameMode, removendo módulos e componentes de UI para não
   infiltrar compasso/grade/marcadores no minimapa.
