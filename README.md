@@ -26,10 +26,10 @@ TacticalGPS/
             ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
             ├── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
             ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
-            ├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
-            ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (CTRL+SHIFT+H)
-            ├── GPS_Tanks.c             # spawn e marcação de tanques (CTRL+SHIFT+Y)
-            ├── GPS_Gear.c              # entrega da SVD por CTRL+B
+            ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
+            ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
+            ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+            ├── GPS_Gear.c              # entrega da SVD por Numpad0
             └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
 
@@ -39,19 +39,21 @@ TacticalGPS/
 
 | Tecla | Ação |
 |---|---|
-| **CTRL+B** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
-| **CTRL+SHIFT+B** | Spawna uma equipe de bots aliados que seguem o jogador |
-| **CTRL+SHIFT+H** | Spawna helicóptero(s) e marca no mapa/minimapa |
-| **CTRL+SHIFT+Y** | Spawna os 3 tanques configurados e marca no mapa/minimapa |
-| **CTRL+SHIFT+O** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
+| **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
+| **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
+| **Numpad2** | Spawna helicóptero(s) e marca no mapa/minimapa |
+| **Numpad3** | Spawna os 3 tanques configurados e marca no mapa/minimapa |
+| **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
 (pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
 automaticamente no minimapa e no mapa fullscreen.
 
-As teclas são lidas com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar
-actions nem editar arquivos de input. Por isso não aparecem no menu de controles.
+Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
+`Numpad0` a `Numpad4`. As teclas são lidas com `Debug.KeyState()` +
+`Debug.ClearKey()`, sem criar actions nem editar arquivos de input. Por isso não
+aparecem no menu de controles e não conflitam com atalhos do jogo como `CTRL+B`.
 
 ---
 
@@ -195,7 +197,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ HandleInput()          → CTRL+B (SVD) e CTRL+SHIFT+O (outros jogadores)
+  ├─ HandleInput()          → Numpad0..Numpad4 (SVD, bots, helis, tanques, outros)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -220,7 +222,7 @@ nem imageset. Ajuste `MARKER_ICON_RADIUS`, `MARKER_OUTLINE_WIDTH`,
 `GPS_Config.c`; o `MapItem` continua existindo só para o texto de informação
 ao passar o mouse.
 
-Pressione **CTRL+SHIFT+O** para ligar/desligar os **outros jogadores** no mapa:
+Pressione **Numpad4** para ligar/desligar os **outros jogadores** no mapa:
 pontos ciano com o nome de cada um.
 
 **`GPS_Georeference`**
@@ -251,7 +253,7 @@ pontos ciano com o nome de cada um.
   `SetInfoText()` só quando o texto muda; desenha também os pontos ciano dos
   outros jogadores, vermelhos dos inimigos, verdes dos bots e amarelos dos
   helicópteros num `CanvasWidget`.
-- `SetShowOthers(bool)` — alternado por CTRL+SHIFT+O.
+- `SetShowOthers(bool)` — alternado por Numpad4.
 - `OnMapClose()` — `Recycle()` e limpa referências.
 
 **`GPS_MiniMap`** — minimapa estilo GTA:
@@ -268,7 +270,7 @@ pontos ciano com o nome de cada um.
   (`GetLifeState() != ALIVE`).
 - Posições relidas a 10 Hz; pool fixo de `PolygonDrawCommand`.
 
-**`GPS_Gear`** — atalho CTRL+B:
+**`GPS_Gear`** — atalho Numpad0:
 - `Resource.Load()` com caminhos relativos, `SpawnEntityPrefab()` e
   `InventoryStorageManagerComponent` para entregar a SVD com mira PSO.
 - `TryEquipRightHandItem()` + `BaseMagazineComponent.SetAmmoCount()` para
@@ -276,8 +278,8 @@ pontos ciano com o nome de cada um.
 
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; lê os atalhos.
-- `CheckGearKey()` / `CheckOthersKey()` — CTRL+B e CTRL+SHIFT+O via
-  `Debug.KeyState()`/`Debug.ClearKey()`, com cooldown.
+- `HandleInput()` / `ArmCommand()` — Numpad0 a Numpad4 via
+  `Debug.KeyState()`/`Debug.ClearKey()`, com cooldown de 0,5 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
@@ -406,7 +408,7 @@ real.
 
 ## NPCs inimigos (pontos vermelhos)
 
-Além dos outros jogadores (ciano, ligados por **CTRL+SHIFT+O**), o mod detecta
+Além dos outros jogadores (ciano, ligados por **Numpad4**), o mod detecta
 soldados NPC hostis e desenha **pontos vermelhos** no minimapa e no mapa
 fullscreen. Não é preciso apertar nada: os inimigos aparecem automaticamente.
 
@@ -432,9 +434,9 @@ categoria não são detectados.
 
 ---
 
-## Equipe de bots aliados (CTRL+SHIFT+B)
+## Equipe de bots aliados (Numpad1)
 
-Pressione **CTRL+SHIFT+B** para spawnar uma pequena equipe de soldados IA da sua
+Pressione **Numpad1** para spawnar uma pequena equipe de soldados IA da sua
 facção, perto do jogador. Os bots recebem a facção do jogador, entram em um
 grupo de IA e recebem waypoint de seguir (`AIWaypoint_Follow`), para acompanhar
 o jogador durante a missão.
@@ -453,9 +455,9 @@ missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 
 ---
 
-## Helicópteros (CTRL+SHIFT+H)
+## Helicópteros (Numpad2)
 
-Pressione **CTRL+SHIFT+H** para spawnar helicóptero(s) perto do jogador e marcá-los
+Pressione **Numpad2** para spawnar helicóptero(s) perto do jogador e marcá-los
 no minimapa e no mapa fullscreen.
 
 - `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
@@ -471,9 +473,9 @@ outro veículo.
 
 ---
 
-## Tanques (CTRL+SHIFT+Y)
+## Tanques (Numpad3)
 
-Pressione **CTRL+SHIFT+Y** para spawnar os 3 tanques configurados perto do jogador
+Pressione **Numpad3** para spawnar os 3 tanques configurados perto do jogador
 e marcá-los no minimapa e no mapa fullscreen.
 
 - `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
@@ -490,9 +492,9 @@ existir, ele é ignorado no spawn.
 
 ---
 
-## Arma e munição por atalho (CTRL+B)
+## Arma e munição por atalho (Numpad0)
 
-Pressione **CTRL+B** para receber, no jogador local:
+Pressione **Numpad0** para receber, no jogador local:
 
 - fuzil **SVD com mira PSO**, equipado na mão;
 - magazine instalada **cheia**;

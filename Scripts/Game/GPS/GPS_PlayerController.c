@@ -28,13 +28,9 @@ modded class SCR_PlayerController
     protected float m_fGPSTimer;
 
     protected bool m_bShowOthers;
-    protected float m_fToggleCooldown;
+    protected float m_fCommandCooldown;
     protected float m_fMiniMapReopen;
     protected float m_fMiniMapDelay;
-    protected float m_fGearCooldown;
-    protected float m_fBotCooldown;
-    protected float m_fHeliCooldown;
-    protected float m_fTankCooldown;
 
     protected vector m_vGPSLastPos;
     protected bool m_bGPSHasLastPos;
@@ -130,135 +126,73 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
-    // CTRL+B entrega a SVD com mira e munição cheia (leitura direta da tecla,
-    // sem depender de action/config de input).
-    protected void CheckGearKey()
+    // Atalhos pelo teclado numérico (com NumLock ligado). Sequência a partir de 0:
+    //   Numpad0 = SVD, Numpad1 = bots, Numpad2 = helicópteros,
+    //   Numpad3 = tanques, Numpad4 = outros jogadores.
+    // Leitura direta das teclas, sem action nem arquivo de config de input.
+    protected void ArmCommand(KeyCode key)
     {
-        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
-        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
-        int b = Debug.KeyState(KeyCode.KC_B);
-        if (ctrl == 0 || b == 0 || shift != 0)
-            return;
-
-        Debug.ClearKey(KeyCode.KC_B);
-        Debug.ClearKey(KeyCode.KC_LCONTROL);
-        m_fGearCooldown = 1.0;
-
-        IEntity player = GetControlledEntity();
-        if (player)
-            GPS_Gear.GiveSniper(player);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // CTRL+SHIFT+O liga/desliga os outros jogadores no mapa.
-    // A tecla O sozinha nao serve: ela ativa a bussola (GadgetWatch/MapToolWatch).
-    // Leitura direta das teclas, sem depender de action/config de input.
-    protected void CheckOthersKey()
-    {
-        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
-        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
-        int o = Debug.KeyState(KeyCode.KC_O);
-        if (ctrl == 0 || shift == 0 || o == 0)
-            return;
-
-        Debug.ClearKey(KeyCode.KC_O);
-        Debug.ClearKey(KeyCode.KC_LSHIFT);
-        Debug.ClearKey(KeyCode.KC_LCONTROL);
-
-        m_bShowOthers = !m_bShowOthers;
-        if (m_GPSMarker)
-            m_GPSMarker.SetShowOthers(m_bShowOthers);
-
-        m_fToggleCooldown = 0.35;
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // CTRL+SHIFT+B spawna a equipe de bots aliados (uma vez por sessao).
-    protected void CheckBotsKey()
-    {
-        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
-        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
-        int b = Debug.KeyState(KeyCode.KC_B);
-        if (ctrl == 0 || shift == 0 || b == 0)
-            return;
-
-        Debug.ClearKey(KeyCode.KC_B);
-        Debug.ClearKey(KeyCode.KC_LSHIFT);
-        Debug.ClearKey(KeyCode.KC_LCONTROL);
-        m_fBotCooldown = 1.0;
-
-        IEntity player = GetControlledEntity();
-        if (player && m_GPSBots)
-            m_GPSBots.Spawn(player);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // CTRL+SHIFT+H spawna helicopteros e os marca no mapa/minimapa.
-    protected void CheckHeliKey()
-    {
-        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
-        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
-        int h = Debug.KeyState(KeyCode.KC_H);
-        if (ctrl == 0 || shift == 0 || h == 0)
-            return;
-
-        Debug.ClearKey(KeyCode.KC_H);
-        Debug.ClearKey(KeyCode.KC_LSHIFT);
-        Debug.ClearKey(KeyCode.KC_LCONTROL);
-        m_fHeliCooldown = 1.0;
-
-        IEntity player = GetControlledEntity();
-        if (player && m_GPSHelicopters)
-            m_GPSHelicopters.Spawn(player);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // CTRL+SHIFT+Y spawna os tanques configurados e os marca no mapa/minimapa.
-    protected void CheckTankKey()
-    {
-        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
-        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
-        int y = Debug.KeyState(KeyCode.KC_Y);
-        if (ctrl == 0 || shift == 0 || y == 0)
-            return;
-
-        Debug.ClearKey(KeyCode.KC_Y);
-        Debug.ClearKey(KeyCode.KC_LSHIFT);
-        Debug.ClearKey(KeyCode.KC_LCONTROL);
-        m_fTankCooldown = 1.0;
-
-        IEntity player = GetControlledEntity();
-        if (player && m_GPSTanks)
-            m_GPSTanks.Spawn(player);
+        Debug.ClearKey(key);
+        m_fCommandCooldown = 0.5;
     }
 
     //------------------------------------------------------------------------------------------------
     protected void HandleInput(float dt)
     {
-        if (m_fGearCooldown > 0)
-            m_fGearCooldown -= dt;
-        else
-            CheckGearKey();
+        if (m_fCommandCooldown > 0)
+        {
+            m_fCommandCooldown -= dt;
+            return;
+        }
 
-        if (m_fBotCooldown > 0)
-            m_fBotCooldown -= dt;
-        else
-            CheckBotsKey();
+        IEntity player = GetControlledEntity();
+        if (!player)
+            return;
 
-        if (m_fHeliCooldown > 0)
-            m_fHeliCooldown -= dt;
-        else
-            CheckHeliKey();
+        // Numpad0: SVD com mira e munição cheia.
+        if (Debug.KeyState(KeyCode.KC_NUMPAD0))
+        {
+            ArmCommand(KeyCode.KC_NUMPAD0);
+            GPS_Gear.GiveSniper(player);
+            return;
+        }
 
-        if (m_fTankCooldown > 0)
-            m_fTankCooldown -= dt;
-        else
-            CheckTankKey();
+        // Numpad1: equipe de bots aliados que segue o jogador.
+        if (Debug.KeyState(KeyCode.KC_NUMPAD1))
+        {
+            ArmCommand(KeyCode.KC_NUMPAD1);
+            if (m_GPSBots)
+                m_GPSBots.Spawn(player);
+            return;
+        }
 
-        if (m_fToggleCooldown > 0)
-            m_fToggleCooldown -= dt;
-        else
-            CheckOthersKey();
+        // Numpad2: helicópteros marcados no mapa/minimapa.
+        if (Debug.KeyState(KeyCode.KC_NUMPAD2))
+        {
+            ArmCommand(KeyCode.KC_NUMPAD2);
+            if (m_GPSHelicopters)
+                m_GPSHelicopters.Spawn(player);
+            return;
+        }
+
+        // Numpad3: tanques marcados no mapa/minimapa.
+        if (Debug.KeyState(KeyCode.KC_NUMPAD3))
+        {
+            ArmCommand(KeyCode.KC_NUMPAD3);
+            if (m_GPSTanks)
+                m_GPSTanks.Spawn(player);
+            return;
+        }
+
+        // Numpad4: liga/desliga os outros jogadores no mapa.
+        if (Debug.KeyState(KeyCode.KC_NUMPAD4))
+        {
+            ArmCommand(KeyCode.KC_NUMPAD4);
+            m_bShowOthers = !m_bShowOthers;
+            if (m_GPSMarker)
+                m_GPSMarker.SetShowOthers(m_bShowOthers);
+            return;
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -286,11 +220,9 @@ modded class SCR_PlayerController
         m_bHudVisible = false;
         m_fGPSTimer = 0;
         m_bShowOthers = false;
-        m_fToggleCooldown = 0;
+        m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
-        m_fGearCooldown = 0;
-        m_fBotCooldown = 0;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -507,12 +439,9 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bGPSHasLastPos = false;
         m_bShowOthers = false;
-        m_fToggleCooldown = 0;
+        m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
-        m_fGearCooldown = 0;
-        m_fBotCooldown = 0;
-        m_fHeliCooldown = 0;
-        m_fTankCooldown = 0;
+
     }
 }

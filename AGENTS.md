@@ -29,10 +29,10 @@ Scripts/Game/GPS/
 ├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
 ├── GPS_MiniMap.c           # minimapa estilo GTA
 ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
-├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
-├── GPS_Helicopters.c       # spawn e marcação de helicópteros (CTRL+SHIFT+H)
-├── GPS_Tanks.c             # spawn e marcação de tanques (CTRL+SHIFT+Y)
-├── GPS_Gear.c              # CTRL+B (SVD com mira e munição)
+├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
+├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
+├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+├── GPS_Gear.c              # Numpad0 (SVD com mira e munição)
 └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
 
@@ -70,7 +70,7 @@ Scripts/Game/GPS/
    `MapEntity` singleton também pertence ao mapa estratégico e abri-lo durante
    a carga derrubava o jogo com AV em `0x20`. Há também um atraso de 3 s antes
    da primeira abertura e `Size()`/`Offset()` são lidos só uma vez.
-4. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
+4. A entrega de arma por Numpad0 é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
 5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
@@ -110,7 +110,7 @@ Ao testar, verificar:
 - nenhum `SCRIPT (E)` no `script.log`/`error.log`;
 - `GPS` aparece no HUD e no mapa;
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
-- CTRL+B entrega a arma; CTRL+SHIFT+O alterna os pontos ciano.
+- Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
 os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.

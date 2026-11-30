@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Gear.c
-// Entrega local de equipamento (CTRL+B): fuzil SVD com mira PSO, equipado na
+// Entrega local de equipamento (Numpad0): fuzil SVD com mira PSO, equipado na
 // mão, com a magazine cheia e carregadores extras também cheios.
 //
 // Tudo usa APIs públicas do vanilla: Resource.Load + SpawnEntityPrefab e

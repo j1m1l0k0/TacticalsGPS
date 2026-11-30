@@ -71,8 +71,7 @@ class GPS_Config
     static const float MARKER_DOT_G = 0.45;
     static const float MARKER_DOT_B = 0.05;
 
-    // Outros jogadores: CTRL+SHIFT+O liga/desliga.
-    // A tecla O sozinha ativa a bussola do jogo.
+    // Outros jogadores: Numpad4 liga/desliga (teclado numerico).
     static const int MAX_OTHER_PLAYERS = 32;
 
     //------------------------------------------------------------------------------------------------
@@ -104,7 +103,7 @@ class GPS_Config
     static const float ENEMY_DOT_RADIUS_MAP = 5.0;
 
     //------------------------------------------------------------------------------------------------
-    // EQUIPE DE BOTS ALIADOS (CTRL+SHIFT+B)
+    // EQUIPE DE BOTS ALIADOS (Numpad1)
     //------------------------------------------------------------------------------------------------
     // Soldados IA da sua facção que acompanham o jogador. Caminho relativo:
     // prefab de soldado com controller de IA do vanilla.
@@ -120,7 +119,7 @@ class GPS_Config
     static const float BOT_DOT_RADIUS_MAP = 5.0;
 
     //------------------------------------------------------------------------------------------------
-    // HELICOPTEROS (CTRL+SHIFT+H)
+    // HELICOPTEROS (Numpad2)
     //------------------------------------------------------------------------------------------------
     static const ResourceName HELI_PREFAB = "Prefabs/Vehicles/Helicopters/UH1H/UH1H.et";
     static const int HELI_COUNT = 1;
@@ -130,7 +129,7 @@ class GPS_Config
     static const float HELI_DOT_RADIUS_MAP = 6.0;
 
     //------------------------------------------------------------------------------------------------
-    // TANQUES (CTRL+SHIFT+Y)
+    // TANQUES (Numpad3)
     //------------------------------------------------------------------------------------------------
     // Prefabs configuraveis: ajuste conforme os veiculos/tanques instalados no jogo.
     static const ResourceName TANK_PREFAB_1 = "Prefabs/Vehicles/Tracked/M1A1/M1A1.et";
@@ -143,7 +142,7 @@ class GPS_Config
     static const float TANK_DOT_RADIUS_MAP = 6.0;
 
     //------------------------------------------------------------------------------------------------
-    // EQUIPAMENTO POR TECLADO (CTRL+B)
+    // EQUIPAMENTO POR TECLADO (Numpad0)
     //------------------------------------------------------------------------------------------------
     // SVD com mira PSO e carregadores de 7,62x54 mm. Caminhos relativos: o
     // Resource.Load resolve pelo ResourceDB, sem precisar de GUID no codigo.

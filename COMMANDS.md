@@ -1,0 +1,84 @@
+# Comandos do TacticalGPS
+
+Referência rápida dos atalhos e comandos do mod. Todos são lidos por script
+(`Debug.KeyState()` + `Debug.ClearKey()`), sem criar actions nem editar arquivos
+de input — por isso **não aparecem no menu de controles do jogo**.
+
+> **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
+> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`. Isso evita conflito com
+> atalhos do jogo (por exemplo `CTRL+B`, que não funcionava de forma confiável).
+
+## Atalhos de teclado
+
+| Tecla | Ação | Efeito no mapa |
+|---|---|---|
+| **Numpad0** | Recebe fuzil SVD com mira PSO, magazine cheia e carregadores extras | — |
+| **Numpad1** | Spawna equipe de bots aliados que seguem o jogador | Pontos verdes |
+| **Numpad2** | Spawna helicóptero(s) perto do jogador | Pontos amarelos |
+| **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
+| **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
+| **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
+
+Os comandos têm cooldown de 0,5 s e exigem uma entidade controlada, nenhum menu
+aberto e o controlador local. Cada tecla precisa ser solta para disparar de novo.
+
+## Sem atalho (automáticos)
+
+Estes aparecem sozinhos no minimapa e no mapa fullscreen, sem tecla de toggle:
+
+| Elemento | Cor | Detalhe |
+|---|---|---|
+| Jogador local | Seta no centro | Gira conforme o rumo |
+| Inimigos NPC | Pontos vermelhos | Varredura a cada 0,5 s, raio de 350 m |
+| Bots aliados | Pontos verdes | Criados por Numpad1 |
+| Helicópteros | Pontos amarelos | Criados por Numpad2 |
+| Tanques | Pontos laranja | Criados por Numpad3 |
+
+## Detalhes dos atalhos
+
+### Numpad0 — Arma e munição
+Entrega local de uma SVD com mira PSO, magazine de 10 tiros (7,62x54 mm) e
+carregadores extras. A entrega é local: servidores autoritários podem rejeitar
+a inserção no inventário (para multiplayer, mover para RPC no servidor).
+
+### Numpad1 — Equipe de bots
+Spawna 3 soldados IA da sua facção a 8 m do jogador. Eles seguem o jogador e
+aparecem como pontos verdes.
+
+### Numpad2 — Helicópteros
+Spawna 1 helicóptero a 20 m do jogador, marcado com ponto amarelo.
+
+### Numpad3 — Tanques
+Spawna 3 tanques a 18 m do jogador, marcados com pontos laranja. Os prefabs são
+configuráveis em `GPS_Config.c`.
+
+### Numpad4 — Outros jogadores
+Liga/desliga os pontos ciano dos outros jogadores no mapa e no minimapa. O
+estado é invertido a cada pressionamento.
+
+### M — Mapa fullscreen
+Tecla vanilla do jogo. Ao abrir o mapa, o minimapa é fechado e reaberto
+automaticamente após o fechamento do menu.
+
+## Observações
+
+- O HUD não tem tecla de toggle; é exibido enquanto houver entidade controlada
+  e nenhum menu estiver aberto.
+- Todo o processamento passa por `GPS_Config.UPDATE_INTERVAL` (0,1 s = 10 Hz),
+  sem loop pesado por frame.
+- No modo campanha o minimapa fica desativado para evitar conflito com o mapa
+  estratégico do jogo; o HUD e o marcador continuam funcionando.
+
+## Comandos de build e teste (desenvolvimento)
+
+```powershell
+# Empacotar e instalar o mod localmente
+& ".\PublicarLocal.ps1"
+
+# Teste de runtime (CombatOps Everon)
+& "<jogo>\ArmaReforgerSteam.exe" -addons TacticalGPS `
+  -world "{DFAC5FABD11F2390}Missions/26_CombatOpsEveron.conf" -log -nolauncher
+```
+
+A documentação completa está em `README.md`; as convenções e armadilhas em
+`AGENTS.md`.
