@@ -51,7 +51,7 @@ TacticalGPS/
 |---|---|
 | **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
 | **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
-| **Numpad2** | Spawna um UH-1H (EUA) e um Mi-8MT (URSS) e marca no mapa/minimapa |
+| **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna os 3 tanques configurados com motorista IA e marca no mapa/minimapa |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
@@ -468,12 +468,16 @@ missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 
 ## Helicópteros (Numpad2)
 
-Pressione **Numpad2** para spawnar dois helicópteros perto do jogador e marcá-los
-no minimapa e no mapa fullscreen: um **UH-1H Huey (EUA)** e um **Mi-8MT (URSS)**.
-Os nomes dos prefabs seguem a lista oficial da Wiki BIS (*Arma Reforger:Assets*):
-`UH1H.et` e `Mi8MT_unarmed_transport.et`.
+Pressione **Numpad2** para spawnar dois **helicópteros de ataque** perto do jogador
+e marcá-los no minimapa e no mapa fullscreen: um **UH-1H gunship HE (EUA)** e um
+**Mi-8MT gunship HE (URSS)**. Os nomes dos prefabs seguem a lista oficial da Wiki
+BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
+`Mi8MT_armed_gunship_HE.et`.
 
 - `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
+  Veículos exigem o `ResourceName` com GUID; o mod obtém esse nome em runtime no
+  **catálogo de entidades da facção** (`US.conf` / `USSR.conf`), então nenhum GUID
+  fica no código-fonte.
 - Cada helicóptero recebe um **piloto IA ativo** do modelo correspondente
   (`Character_US_HeliPilot.et` / `Character_USSR_HeliPilot.et`). O `GPS_AICrew.c`
   reserva o compartimento e envia a action de embarque.

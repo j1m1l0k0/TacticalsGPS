@@ -133,11 +133,13 @@ class GPS_Config
     //------------------------------------------------------------------------------------------------
     // HELICOPTEROS (Numpad2)
     //------------------------------------------------------------------------------------------------
-    // Modelos oficiais (Wiki BIS "Arma Reforger:Assets"):
-    //   UH-1H Transport Helicopter        -> UH1H.et (US)
-    //   Mi-8MT Transport Helicopter       -> Mi8MT_unarmed_transport.et (URSS)
-    static const ResourceName HELI_PREFAB_US = "Prefabs/Vehicles/Helicopters/UH1H/UH1H.et";
-    static const ResourceName HELI_PREFAB_USSR = "Prefabs/Vehicles/Helicopters/Mi8MT/Mi8MT_unarmed_transport.et";
+    // Modelos ARMADOS oficiais (Wiki BIS "Arma Reforger:Assets"):
+    //   UH-1H Helicopter Gunship - HE  -> UH1H_armed_gunship_HE.et (US)
+    //   Mi-8MT Helicopter Gunship - HE -> Mi8MT_armed_gunship_HE.et (URSS)
+    // GPS_Helicopters.c resolve o ResourceName completo (com GUID) no catalogo
+    // de entidades da faccao; aqui vai apenas o nome do arquivo do prefab.
+    static const string HELI_PREFAB_US = "UH1H_armed_gunship_HE.et";
+    static const string HELI_PREFAB_USSR = "Mi8MT_armed_gunship_HE.et";
     static const int HELI_COUNT = 2;
     static const float HELI_SPAWN_RADIUS = 20.0;
     static const float HELI_SPAWN_HEIGHT_OFFSET = 1.0;
