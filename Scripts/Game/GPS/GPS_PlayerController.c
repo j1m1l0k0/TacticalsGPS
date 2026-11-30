@@ -27,6 +27,7 @@ modded class SCR_PlayerController
     protected bool m_bShowOthers;
     protected float m_fToggleCooldown;
     protected float m_fMiniMapReopen;
+    protected float m_fGearCooldown;
 
     protected vector m_vGPSLastPos;
     protected bool m_bGPSHasLastPos;
@@ -109,10 +110,34 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    // CTRL+B entrega a SVD com mira e munição cheia (leitura direta da tecla,
+    // sem depender de action/config de input).
+    protected void CheckGearKey()
+    {
+        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
+        int b = Debug.KeyState(KeyCode.KC_B);
+        if (ctrl == 0 || b == 0)
+            return;
+
+        Debug.ClearKey(KeyCode.KC_B);
+        Debug.ClearKey(KeyCode.KC_LCONTROL);
+        m_fGearCooldown = 1.0;
+
+        IEntity player = GetControlledEntity();
+        if (player)
+            GPS_Gear.GiveSniper(player);
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Tecla O (action GadgetWatch / MapToolWatch) liga/desliga os outros jogadores.
     // CTRL+O é EditorSessionLoad (somente Workbench), por isso não serve no jogo.
     protected void HandleInput(float dt)
     {
+        if (m_fGearCooldown > 0)
+            m_fGearCooldown -= dt;
+        else
+            CheckGearKey();
+
         if (m_fToggleCooldown > 0)
         {
             m_fToggleCooldown -= dt;
@@ -160,6 +185,7 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
+        m_fGearCooldown = 0;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -369,5 +395,6 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
+        m_fGearCooldown = 0;
     }
 }

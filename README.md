@@ -39,11 +39,11 @@ sem depender da lista de projetos do launcher.
 projetos, senão a dependência `58D0FB3206B6F859` não resolve e o projeto não
 abre. Use `Add Existing` e adicione, nesta ordem:
 
-1. `E:\SteamLibrary\steamapps\common\Arma Reforger\addons\data\ArmaReforger.gproj`
-2. `D:\c0de\ArmaReforgeScriptGPS\addon.gproj`
+1. `<diretorio do jogo>/addons/data/ArmaReforger.gproj`
+2. `addon.gproj`
 
 (A lista fica em
-`Documentos\My Games\ArmaReforgerWorkbench\profile\.projectList_app1890880_user76561199056094905.conf`
+`<Documentos>/My Games/ArmaReforgerWorkbench/profile/.projectList_app1890880_user76561199056094905.conf`
 — já está com os dois caminhos registrados.)
 
 Depois: abra um mundo (Everon ou Arland) e dê **Play**. O HUD aparece no canto
@@ -55,7 +55,7 @@ inferior esquerdo; abra o mapa (`M`) para ver o marcador.
 PowerShell). Ele roda `-packAddon`, gera o `data.pak` e já copia tudo para:
 
 ```
-E:\Arquivo\Documents\My Games\ArmaReforger\addons\TacticalGPS\
+<Documentos>/My Games/ArmaReforger/addons/TacticalGPS/
     addon.gproj
     data.pak
     resourceDatabase.rdb
@@ -64,16 +64,16 @@ E:\Arquivo\Documents\My Games\ArmaReforger\addons\TacticalGPS\
 ⚠️ O `.gproj` tem que ficar **direto** em `addons\TacticalGPS\` — o jogo só
 varre um nível dentro de `addons`, então `...\TacticalGPS\pack\` **não funciona**
 (foi testado: `Addon 'TacticalGPS' not found`). "Documentos" nesta máquina está
-redirecionado para `E:\Arquivo\Documents`.
+redirecionado para outro diretório.
 
 O comando por trás do script é:
 
 ```powershell
-& "E:\SteamLibrary\steamapps\common\Arma Reforger Experimental Tools\Workbench\ArmaReforgerWorkbenchSteamDiag.exe" `
-  -gproj "D:\c0de\ArmaReforgeScriptGPS\addon.gproj" `
-  -addonsDir "E:\SteamLibrary\steamapps\common\Arma Reforger\addons" `
+& "<diretorio das ferramentas>/Workbench/ArmaReforgerWorkbenchSteamDiag.exe" `
+  -gproj "addon.gproj" `
+  -addonsDir "<diretorio do jogo>/addons" `
   -wbModule=ResourceManager -packAddon `
-  -packAddonDir "D:\c0de\ArmaReforgeScriptGPS\publish"
+  -packAddonDir "publish"
 ```
 
 > `-buildData` apenas compila recursos; **quem gera o `data.pak` é `-packAddon`**.
@@ -93,10 +93,10 @@ compila os scripts em ~2 s, mas **não encerra sozinho** depois: é preciso mata
 o processo ao ver `Game successfully created.` no log.
 
 ```powershell
-$exe = "E:\SteamLibrary\steamapps\common\Arma Reforger Experimental Tools\Workbench\ArmaReforgerWorkbenchSteamDiag.exe"
+$exe = "<diretorio das ferramentas>/Workbench/ArmaReforgerWorkbenchSteamDiag.exe"
 $root = "$([Environment]::GetFolderPath('MyDocuments'))\My Games\ArmaReforgerWorkbench\logs"
 $before = @(Get-ChildItem $root -Directory | Select-Object -ExpandProperty Name)
-$argLine = '-gproj "D:\c0de\ArmaReforgeScriptGPS\addon.gproj" -addonsDir "E:\SteamLibrary\steamapps\common\Arma Reforger\addons" -wbModule=ResourceManager -metaFiles -loadBuiltData'
+$argLine = '-gproj "addon.gproj" -addonsDir "<diretorio do jogo>/addons" -wbModule=ResourceManager -metaFiles -loadBuiltData'
 $p = Start-Process $exe $argLine -PassThru -WindowStyle Hidden
 do {
   Start-Sleep -Seconds 1
@@ -119,7 +119,7 @@ Workbench não encontra o addon base (`58D0FB3206B6F859`) e aborta com
 `Cannot initialize game project settings!`.
 
 Logs ficam em
-`Documentos\My Games\ArmaReforgerWorkbench\logs\logs_<data>\console.log` e
+`<Documentos>/My Games/ArmaReforgerWorkbench/logs/logs_<data>/console.log` e
 `error.log`.
 
 > **Encoding:** os `.c` precisam ser **UTF-8 sem BOM**. Com BOM o compilador
@@ -349,3 +349,31 @@ Ajustes em `GPS_Config.c`: `ENEMY_SCAN_RANGE` (350 m), `ENEMY_SCAN_INTERVAL`,
 Limitação: só aparecem inimigos registrados no `TagSystem` na categoria
 `NameTag` (soldados do vanilla). NPCs de mods que não se registrarem nessa
 categoria não são detectados.
+
+---
+
+## Arma e munição por atalho (CTRL+B)
+
+Pressione **CTRL+B** para receber, no jogador local:
+
+- fuzil **SVD com mira PSO**, equipado na mão;
+- magazine instalada **cheia**;
+- carregadores extras cheios no inventário.
+
+Funcionamento:
+
+- `GPS_Gear.c` usa `Resource.Load()` com **caminhos relativos** (sem GUID) e
+  `GetGame().SpawnEntityPrefab()` — os prefabs são resolvidos pelo `ResourceDB`.
+- A arma entra num slot livre de `EquipedWeaponStorageComponent`; se não houver
+  slot, vai para o depósito e é equipada com `TryEquipRightHandItem()`.
+- A munição é completada com `BaseMagazineComponent.SetAmmoCount(GetMaxAmmoCount())`.
+- A tecla é lida com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar actions
+  nem editar arquivos de input. Há cooldown de 1 s para evitar repetição.
+
+Ajustes em `GPS_Config.c`: `SNIPER_PREFAB`, `SNIPER_MAG_PREFAB` e
+`SNIPER_MAG_COUNT` (4). Para trocar de arma, basta mudar o caminho do prefab.
+
+Limitações: a entrega é **local** (cliente). Em partida multiplayer
+autoritativa o servidor pode rejeitar a inserção no inventário; o ideal nesse
+caso é reproduzir a lógica como RPC no servidor. O atalho usa a tecla bruta,
+portanto não aparece no menu de controles do jogo.

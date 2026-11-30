@@ -102,4 +102,13 @@ class GPS_Config
     // Raio dos pontos em pixels (minimapa / mapa fullscreen).
     static const float ENEMY_DOT_RADIUS = 4.0;
     static const float ENEMY_DOT_RADIUS_MAP = 5.0;
+
+    //------------------------------------------------------------------------------------------------
+    // EQUIPAMENTO POR TECLADO (CTRL+B)
+    //------------------------------------------------------------------------------------------------
+    // SVD com mira PSO e carregadores de 7,62x54 mm. Caminhos relativos: o
+    // Resource.Load resolve pelo ResourceDB, sem precisar de GUID no codigo.
+    static const ResourceName SNIPER_PREFAB = "Prefabs/Weapons/Rifles/SVD/Rifle_SVD_PSO.et";
+    static const ResourceName SNIPER_MAG_PREFAB = "Prefabs/Weapons/Magazines/Magazine_762x54_SVD_10rnd_Sniper.et";
+    static const int SNIPER_MAG_COUNT = 4;
 }

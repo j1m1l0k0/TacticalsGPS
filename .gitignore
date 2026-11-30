@@ -1,5 +1,6 @@
 # Saidas geradas pelo Workbench / PublicarLocal.ps1
 publish/
+build-src/
 resourceDatabase.rdb
 
 # Logs e cache local
