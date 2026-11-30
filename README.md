@@ -289,4 +289,35 @@ Dois detalhes que só apareceram no compilador real e já foram corrigidos:
   `SetTextVisible()`, `Activate()`
 - `WorkspaceWidget` — `CreateWidget(WidgetType, WidgetFlags, Color, int, Widget)`
 - `FrameSlot` — `SetAnchorMin/Max()`, `SetPos()`, `SetSize()`
-- `TextWidget` — `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
+- `TextWidget` - `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
+
+---
+
+## Minimapa HUD (branch `map`)
+
+Minimapa retangular no canto inferior direito, estilo da imagem de referência:
+
+- fundo com o **mapa real do mundo** (`MapWidget` alimentado pelo `MapEntity`
+  do jogo, não uma textura estática);
+- seta branca do jogador no centro, girada conforme o rumo;
+- indicador `N`, moldura escura e três barras coloridas na base.
+
+Funcionamento:
+
+- `GPS_MiniMap.c` cria todos os widgets por script (sem `.layout` e sem GUID).
+- `SCR_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, ...)` reaproveita o
+  config de mapa do GameMode, removendo módulos e componentes de UI para não
+  infiltrar compasso/grade/marcadores no minimapa.
+- `OpenMap()` + `SetZoom()` + `WorldToScreenCustom()` + `SetPan()` mantêm o
+  jogador centralizado.
+- O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
+  fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
+- Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
+
+Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
+`MINIMAP_BARS_H`, `MINIMAP_ZOOM_PPU` (pixels por metro) e
+`MINIMAP_ARROW_SCALE`.
+
+Validação: compile com 0 erros e abertura confirmada em runtime com o config
+`{32913D3C51D7736C}Configs/Map/MapFullscreenCoop.conf` (`OnMapOpenComplete`
+disparado). A conferência visual final ainda depende de uma sessão de jogo real.

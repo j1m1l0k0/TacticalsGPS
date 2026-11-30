@@ -16,6 +16,7 @@ modded class SCR_PlayerController
     protected ref GPS_Georeference m_GPSGeo;
     protected ref GPS_HUD m_GPSHud;
     protected ref GPS_MapMarker m_GPSMarker;
+    protected ref GPS_MiniMap m_GPSMiniMap;
 
     protected bool m_bGPSReady;
     protected bool m_bGeoFromMap;
@@ -24,6 +25,7 @@ modded class SCR_PlayerController
 
     protected bool m_bShowOthers;
     protected float m_fToggleCooldown;
+    protected float m_fMiniMapReopen;
 
     protected vector m_vGPSLastPos;
     protected bool m_bGPSHasLastPos;
@@ -62,8 +64,22 @@ modded class SCR_PlayerController
 
         HandleInput(timeSlice);
 
-        // Esconde o HUD quando qualquer menu (incluindo o mapa) estiver aberto.
-        SetHudVisible(!GetGame().GetMenuManager().IsAnyMenuOpen());
+        bool menuOpen = GetGame().GetMenuManager().IsAnyMenuOpen();
+
+        // Esconde o HUD e o minimapa quando qualquer menu estiver aberto.
+        SetHudVisible(!menuOpen);
+        if (m_GPSMiniMap)
+            m_GPSMiniMap.SetVisible(!menuOpen);
+
+        TryOpenMiniMap();
+
+        // O mapa fullscreen fecha o nosso mapa (e um singleton). Reabre depois.
+        if (m_fMiniMapReopen > 0)
+        {
+            m_fMiniMapReopen -= timeSlice;
+            if (m_fMiniMapReopen <= 0 && !menuOpen)
+                TryOpenMiniMap();
+        }
 
         // Throttle: não faz nada até completar o intervalo.
         m_fGPSTimer += timeSlice;
@@ -74,6 +90,21 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
 
         TickGPS(player, dt);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // O MapEntity e um singleton: abrimos o minimapa com um config MINIMAP
+    // sanitizado (sem modulos/componentes) e Ele e fechado quando o mapa
+    // fullscreen abre. Tentamos de novo ate conseguir.
+    protected void TryOpenMiniMap()
+    {
+        if (!m_bGPSReady || !m_GPSMiniMap || m_GPSMiniMap.IsOpen())
+            return;
+
+        if (GetGame().GetMenuManager().IsAnyMenuOpen())
+            return;
+
+        m_GPSMiniMap.Open();
     }
 
     //------------------------------------------------------------------------------------------------
@@ -112,6 +143,7 @@ modded class SCR_PlayerController
 
         m_GPSMarker = new GPS_MapMarker();
         m_GPSHud = new GPS_HUD();
+        m_GPSMiniMap = new GPS_MiniMap();
 
         if (!m_GPSHud.Create())
         {
@@ -125,6 +157,7 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
+        m_fMiniMapReopen = 0;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -217,12 +250,26 @@ modded class SCR_PlayerController
 
         if (m_GPSMarker && m_GPSMarker.IsActive())
             m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId);
+
+        if (m_GPSMiniMap)
+            m_GPSMiniMap.Update(pos, yaw);
     }
 
     //------------------------------------------------------------------------------------------------
     protected void OnGPSMapOpen(MapConfiguration config)
     {
-        if (!m_bGPSReady || !m_GPSMarker)
+        if (!m_bGPSReady)
+            return;
+
+        // O nosso minimapa tambem dispara o evento global; nao criamos o
+        // marcador laranja dentro dele.
+        if (m_GPSMiniMap && m_GPSMiniMap.IsOwner(config.RootWidgetRef))
+        {
+            m_GPSMiniMap.NotifyOpenComplete();
+            return;
+        }
+
+        if (!m_GPSMarker)
             return;
 
         m_GPSMarker.OnMapOpen();
@@ -254,6 +301,20 @@ modded class SCR_PlayerController
     {
         if (m_GPSMarker)
             m_GPSMarker.OnMapClose();
+
+        if (!m_bGPSReady || !m_GPSMiniMap || !config)
+            return;
+
+        if (m_GPSMiniMap.IsOwner(config.RootWidgetRef))
+        {
+            // Mapa fullscreen assumiu o singleton.
+            m_GPSMiniMap.MarkExternallyClosed();
+        }
+        else
+        {
+            // Mapa fullscreen fechou: agenda a reabertura do minimapa.
+            m_fMiniMapReopen = 0.8;
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -279,6 +340,12 @@ modded class SCR_PlayerController
             m_GPSMarker = null;
         }
 
+        if (m_GPSMiniMap)
+        {
+            m_GPSMiniMap.Destroy();
+            m_GPSMiniMap = null;
+        }
+
         if (m_GPSHud)
         {
             m_GPSHud.Destroy();
@@ -292,5 +359,6 @@ modded class SCR_PlayerController
         m_bGPSHasLastPos = false;
         m_bShowOthers = false;
         m_fToggleCooldown = 0;
+        m_fMiniMapReopen = 0;
     }
 }

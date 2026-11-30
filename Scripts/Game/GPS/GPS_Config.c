@@ -74,4 +74,20 @@ class GPS_Config
     // Outros jogadores: tecla O (action GadgetWatch) liga/desliga.
     // CTRL+O é EditorSessionLoad (editor) e não existe como controle de jogo.
     static const int MAX_OTHER_PLAYERS = 32;
+
+    //------------------------------------------------------------------------------------------------
+    // MINIMAPA HUD (estilo GTA)
+    //------------------------------------------------------------------------------------------------
+    // Tamanho da moldura em pixels, ancorada no canto inferior direito.
+    static const int MINIMAP_W = 240;
+    static const int MINIMAP_H = 200;
+    static const int MINIMAP_BORDER = 3;
+    static const int MINIMAP_BARS_H = 10;
+
+    // Zoom em pixels por metro. 0.6 => ~390 m de largura num mapa de 234 px.
+    // Aumente para aproximar, diminua para ver mais terreno.
+    static const float MINIMAP_ZOOM_PPU = 0.6;
+
+    // Tamanho da seta do jogador no centro do minimapa.
+    static const float MINIMAP_ARROW_SCALE = 1.0;
 }

@@ -1,0 +1,390 @@
+//------------------------------------------------------------------------------------------------
+// GPS_MiniMap.c
+// Minimapa estilo GTA no canto da tela.
+//
+// O fundo NAO e uma textura: e o MapWidget do proprio jogo, alimentado pelo
+// MapEntity global (GetGame().GetMapManager()). Nos "emprestamos" essa entidade
+// com um MapConfiguration no modo MINIMAP, sem modulos nem componentes de UI,
+// e mantemos o frame centralizado no jogador com SetZoom/SetPan.
+//
+// Quando o mapa fullscreen abre, o vanilla fecha o nosso mapa (e' um singleton).
+// O controlador detecta o OnMapClose e reabre o minimapa depois que o menu fecha.
+//
+// Sem .layout, sem GUID e sem textura externa.
+//------------------------------------------------------------------------------------------------
+
+class GPS_MiniMap
+{
+    protected Widget m_wRoot;
+    protected MapWidget m_wMap;
+    protected CanvasWidget m_wOverlay;
+    protected TextWidget m_wNorth;
+
+    protected SCR_MapEntity m_MapEntity;
+    protected bool m_bOpen;
+    protected bool m_bReady;
+    protected bool m_bShown;
+    protected bool m_bZoomSet;
+
+    protected ref array<ref CanvasWidgetCommand> m_Commands;
+    protected ref PolygonDrawCommand m_ArrowFill;
+    protected ref PolygonDrawCommand m_ArrowOutline;
+    protected ref array<ref LineDrawCommand> m_BorderLines;
+
+    //------------------------------------------------------------------------------------------------
+    bool IsOpen()
+    {
+        return m_bOpen;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Usado para distinguir o nosso evento OnMapOpenComplete do mapa fullscreen.
+    bool IsOwner(Widget root)
+    {
+        return root != null && root == m_wRoot;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado pelo controlador quando o our config termina de abrir.
+    void NotifyOpenComplete()
+    {
+        if (!m_bOpen)
+            return;
+
+        m_bReady = true;
+        Print("GPS MINIMAP: mapa pronto (zoom/pan habilitados)");
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // O vanilla fechou o mapa (mapa fullscreen assumiu o singleton).
+    void MarkExternallyClosed()
+    {
+        m_bOpen = false;
+        m_bReady = false;
+        m_bZoomSet = false;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    bool Open()
+    {
+        if (m_bOpen)
+            return true;
+
+        m_MapEntity = SCR_MapEntity.GetMapInstance();
+        if (!m_MapEntity)
+        {
+            return false;
+        }
+
+        BaseGameMode gm = BaseGameMode.Cast(GetGame().GetGameMode());
+        if (!gm)
+        {
+            return false;
+        }
+
+        SCR_MapConfigComponent cfgComp = SCR_MapConfigComponent.Cast(gm.FindComponent(SCR_MapConfigComponent));
+        if (!cfgComp)
+        {
+            return false;
+        }
+
+        if (!CreateWidgets())
+        {
+            return false;
+        }
+
+
+        // Usa as camadas/propriedades reais do mundo (mesmo config do mapa de gadget).
+        MapConfiguration cfg = m_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, cfgComp.GetGadgetMapConfig(), m_wRoot);
+        if (!cfg)
+        {
+            return false;
+        }
+
+        cfg.MapEntityMode = EMapEntityMode.MINIMAP;
+
+        // Sem modulos e sem componentes de UI: nao queremos compasso, grade,
+        // marcadores ou layouts de menu dentro do minimapa.
+        cfg.Modules = new array<ref SCR_MapModuleBase>();
+        cfg.Components = new array<ref SCR_MapUIBaseComponent>();
+        cfg.OtherComponents = 0;
+
+        m_MapEntity.OpenMap(cfg);
+
+        // OpenMap desliga a renderizacao do personagem para o mapa fullscreen.
+        // No minimapa o jogador continua vendo o proprio corpo normalmente.
+        PlayerController plc = GetGame().GetPlayerController();
+        if (plc)
+            plc.SetCharacterCameraRenderActive(true);
+
+        m_bOpen = true;
+        m_bReady = false;
+
+        Print("GPS MINIMAP: aberta (MapEntity MINIMAP)");
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected bool CreateWidgets()
+    {
+        if (m_wRoot)
+            return true;
+
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+        {
+            return false;
+        }
+
+        int w = GPS_Config.MINIMAP_W;
+        int h = GPS_Config.MINIMAP_H;
+        int b = GPS_Config.MINIMAP_BORDER;
+        int mapW = w - b * 2;
+        int mapH = h - b * 2 - GPS_Config.MINIMAP_BARS_H - 6;
+
+        // Moldura: canto inferior direito.
+        m_wRoot = ws.CreateWidget(WidgetType.PanelWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.04, 0.05, 0.04, 0.92), 0);
+        if (!m_wRoot)
+        {
+            return false;
+        }
+
+        m_wRoot.SetName("GPS_MiniMap_Root");
+        m_wRoot.SetZOrder(60);
+        FrameSlot.SetAnchorMin(m_wRoot, 1, 1);
+        FrameSlot.SetAnchorMax(m_wRoot, 1, 1);
+        FrameSlot.SetPos(m_wRoot, -w - 12, -h - 12);
+        FrameSlot.SetSize(m_wRoot, w, h);
+
+        // MapWidget: o nome e obrigatorio, o SCR_MapEntity procura "MapWidget".
+        Widget mapWgt = ws.CreateWidget(GameWidgetType.MapWidgetTypeID, WidgetFlags.VISIBLE, new Color(0, 0, 0, 1), 0, m_wRoot);
+        m_wMap = MapWidget.Cast(mapWgt);
+        if (m_wMap)
+        {
+            m_wMap.SetName("MapWidget");
+            FrameSlot.SetAnchorMin(m_wMap, 0, 0);
+            FrameSlot.SetAnchorMax(m_wMap, 0, 0);
+            FrameSlot.SetPos(m_wMap, b, b);
+            FrameSlot.SetSize(m_wMap, mapW, mapH);
+        }
+
+        // Canvas por cima do mapa: seta, moldura e indicador de norte.
+        Widget ov = ws.CreateWidget(WidgetType.CanvasWidgetTypeID, WidgetFlags.VISIBLE, new Color(0, 0, 0, 0), 0, m_wRoot);
+        m_wOverlay = CanvasWidget.Cast(ov);
+        if (m_wOverlay)
+        {
+            m_wOverlay.SetName("GPS_MiniMap_Overlay");
+            FrameSlot.SetAnchorMin(m_wOverlay, 0, 0);
+            FrameSlot.SetAnchorMax(m_wOverlay, 0, 0);
+            FrameSlot.SetPos(m_wOverlay, b, b);
+            FrameSlot.SetSize(m_wOverlay, mapW, mapH);
+            m_wOverlay.SetZOrder(2);
+            BuildOverlayCommands();
+        }
+
+        m_wNorth = CreateText(ws, m_wRoot, "GPS_MiniMap_North", w - 22, b + 2, 18, 16, 13, new Color(1.0, 0.95, 0.85, 1.0));
+        if (m_wNorth)
+            m_wNorth.SetText("N");
+
+        // Barras inferiores (decorativas, como na referencia).
+        int barY = b + mapH + 4;
+        int barH = GPS_Config.MINIMAP_BARS_H;
+        CreateBar(ws, b, barY, 96, barH, new Color(0.62, 0.95, 0.66, 1.0));
+        CreateBar(ws, b + 98, barY, 78, barH, new Color(0.28, 0.72, 0.98, 1.0));
+        CreateBar(ws, b + 178, barY, w - b - 181, barH, new Color(0.98, 0.82, 0.22, 1.0));
+
+        m_bShown = true;
+        return m_wMap != null;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected TextWidget CreateText(WorkspaceWidget ws, Widget parent, string name, float x, float y, float tw, float th, int fontSize, Color color)
+    {
+        TextWidget t = TextWidget.Cast(ws.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, color, 0, parent));
+        if (!t)
+            return null;
+
+        t.SetName(name);
+        FrameSlot.SetAnchorMin(t, 0, 0);
+        FrameSlot.SetAnchorMax(t, 0, 0);
+        FrameSlot.SetPos(t, x, y);
+        FrameSlot.SetSize(t, tw, th);
+        t.SetExactFontSize(fontSize);
+        t.SetBold(true);
+        t.SetShadow(1, 0xFF000000, 0.9, 1, 1);
+        return t;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void CreateBar(WorkspaceWidget ws, float x, float y, float bw, float bh, Color color)
+    {
+        Widget bar = ws.CreateWidget(WidgetType.PanelWidgetTypeID, WidgetFlags.VISIBLE, color, 0, m_wRoot);
+        if (!bar)
+            return;
+
+        bar.SetName("GPS_MiniMap_Bar");
+        FrameSlot.SetAnchorMin(bar, 0, 0);
+        FrameSlot.SetAnchorMax(bar, 0, 0);
+        FrameSlot.SetPos(bar, x, y);
+        FrameSlot.SetSize(bar, bw, bh);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void BuildOverlayCommands()
+    {
+        m_Commands = new array<ref CanvasWidgetCommand>();
+
+        Color borderColor = new Color(0.02, 0.03, 0.02, 1.0);
+        m_BorderLines = new array<ref LineDrawCommand>();
+        for (int i = 0; i < 4; i++)
+        {
+            LineDrawCommand line = new LineDrawCommand();
+            line.m_iColor = borderColor.PackToInt();
+            line.m_fWidth = 2.0;
+            line.m_Vertices = new array<float>();
+            m_BorderLines.Insert(line);
+            m_Commands.Insert(line);
+        }
+
+        m_ArrowOutline = new PolygonDrawCommand();
+        m_ArrowOutline.m_iColor = borderColor.PackToInt();
+        m_ArrowOutline.m_Vertices = new array<float>();
+        m_Commands.Insert(m_ArrowOutline);
+
+        Color arrowColor = new Color(0.96, 0.98, 1.0, 1.0);
+        m_ArrowFill = new PolygonDrawCommand();
+        m_ArrowFill.m_iColor = arrowColor.PackToInt();
+        m_ArrowFill.m_Vertices = new array<float>();
+        m_Commands.Insert(m_ArrowFill);
+
+        m_wOverlay.SetDrawCommands(m_Commands);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void SetVisible(bool visible)
+    {
+        m_bShown = visible;
+        if (m_wRoot)
+            m_wRoot.SetVisible(visible);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
+    void Update(vector pos, float heading)
+    {
+        if (!m_bOpen || !m_bReady || !m_MapEntity)
+            return;
+
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+
+        // SetZoom so dispara UpdateZoomBounds/AssignViewLayer; uma vez basta.
+        if (!m_bZoomSet)
+        {
+            m_MapEntity.SetZoom(zoom, true);
+            m_bZoomSet = true;
+        }
+
+        // Centro do mapa = posicao do jogador (mesmo padrao de CenterMap do vanilla).
+        int sx, sy;
+        m_MapEntity.WorldToScreenCustom(pos[0], pos[2], sx, sy, zoom, false);
+        m_MapEntity.SetPan(sx, sy);
+
+        DrawArrow(heading);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawArrow(float heading)
+    {
+        if (!m_wOverlay || !m_ArrowFill || !m_ArrowOutline || !m_BorderLines)
+            return;
+
+        float w, h;
+        m_wOverlay.GetScreenSize(w, h);
+        float cx = w * 0.5;
+        float cy = h * 0.5;
+
+        float s = GPS_Config.MINIMAP_ARROW_SCALE;
+        float ang = heading * Math.DEG2RAD;
+        float ca = Math.Cos(ang);
+        float sa = Math.Sin(ang);
+
+        // Triangulo: ponta, canto esquerdo, canto direito, reentrancia tras.
+        array<float> local = new array<float>();
+        local.Insert(0);    local.Insert(-15 * s);
+        local.Insert(-9 * s); local.Insert(11 * s);
+        local.Insert(0);    local.Insert(5 * s);
+        local.Insert(9 * s); local.Insert(11 * s);
+
+        array<float> verts = new array<float>();
+        array<float> outline = new array<float>();
+        for (int i = 0; i < local.Count(); i += 2)
+        {
+            float lx = local[i];
+            float ly = local[i + 1];
+            float rx = lx * ca - ly * sa;
+            float ry = lx * sa + ly * ca;
+            verts.Insert(cx + rx);
+            verts.Insert(cy + ry);
+            outline.Insert(cx + rx * 1.28);
+            outline.Insert(cy + ry * 1.28);
+        }
+
+        m_ArrowOutline.m_Vertices = outline;
+        m_ArrowFill.m_Vertices = verts;
+
+        array<float> top = new array<float>();
+        top.Insert(0); top.Insert(0); top.Insert(w); top.Insert(0);
+        m_BorderLines[0].m_Vertices = top;
+
+        array<float> right = new array<float>();
+        right.Insert(w); right.Insert(0); right.Insert(w); right.Insert(h);
+        m_BorderLines[1].m_Vertices = right;
+
+        array<float> bottom = new array<float>();
+        bottom.Insert(w); bottom.Insert(h); bottom.Insert(0); bottom.Insert(h);
+        m_BorderLines[2].m_Vertices = bottom;
+
+        array<float> left = new array<float>();
+        left.Insert(0); left.Insert(h); left.Insert(0); left.Insert(0);
+        m_BorderLines[3].m_Vertices = left;
+
+        m_wOverlay.SetDrawCommands(m_Commands);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void Close()
+    {
+        if (m_MapEntity && m_bOpen)
+        {
+            MapConfiguration cfg = m_MapEntity.GetMapConfig();
+            if (cfg && cfg.RootWidgetRef == m_wRoot)
+                m_MapEntity.CloseMap();
+        }
+
+        m_bOpen = false;
+        m_bReady = false;
+        m_bZoomSet = false;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void Destroy()
+    {
+        Close();
+
+        if (m_wRoot)
+        {
+            m_wRoot.RemoveFromHierarchy();
+            m_wRoot = null;
+        }
+
+        m_wMap = null;
+        m_wOverlay = null;
+        m_wNorth = null;
+        m_MapEntity = null;
+        m_Commands = null;
+        m_ArrowFill = null;
+        m_ArrowOutline = null;
+        m_BorderLines = null;
+        m_bShown = false;
+    }
+}
