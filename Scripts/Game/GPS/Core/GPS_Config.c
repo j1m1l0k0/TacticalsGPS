@@ -15,6 +15,18 @@ class GPS_Config
     static const float UPDATE_INTERVAL = 0.1;
 
     //------------------------------------------------------------------------------------------------
+    // COMANDOS POR TECLADO NUMERICO
+    //------------------------------------------------------------------------------------------------
+    // Actions definidas no override de Configs/System/chimeraInputCommon.conf.
+    // Debug.KeyState() nao reporta teclas no executavel retail, entao o mod
+    // usa listeners do InputManager. NumLock precisa estar ligado.
+    static const string ACTION_GEAR = "GPS_Gear";
+    static const string ACTION_BOTS = "GPS_Bots";
+    static const string ACTION_HELICOPTERS = "GPS_Helicopters";
+    static const string ACTION_TANKS = "GPS_Tanks";
+    static const string ACTION_OTHERS = "GPS_Others";
+
+    //------------------------------------------------------------------------------------------------
     // GEORREFERENCIAMENTO (CALIBRE AQUI)
     //------------------------------------------------------------------------------------------------
     // Cantos opostos do terreno, em graus decimais.

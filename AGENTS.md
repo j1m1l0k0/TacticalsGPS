@@ -22,6 +22,9 @@ Restrições de produto:
 ## Estrutura
 
 ```
+Configs/System/
+├── chimeraInputCommon.conf      # actions Numpad0..4 (override pelo GUID vanilla)
+└── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
 │   ├── GPS_Config.c            # constantes e calibração
@@ -55,8 +58,9 @@ Scripts/Game/GPS/
 - `CanvasWidget.SetDrawCommands()` exige que o array de comandos continue vivo:
   declare `ref array<ref CanvasWidgetCommand>`.
 - Prefira `Resource.Load()` com caminho relativo; não coloque GUID no código.
-- Prefira `Debug.KeyState()` + `Debug.ClearKey()` para atalhos, com cooldown,
-  em vez de criar actions/config de input.
+- **Nunca use `Debug.KeyState()` para atalhos**: a API não é alimentada no
+  executável retail (retorna 0 para toda tecla). Use actions do `InputManager`
+  via override de `chimeraInputCommon.conf` + `AddActionListener()`.
 - Comentários e mensagens de log em PT-BR.
 
 ## Armadilhas conhecidas (não repetir)
@@ -81,6 +85,10 @@ Scripts/Game/GPS/
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
 6. No addon instalado, o `addon.gproj` precisa ficar direto em
    `addons/TacticalGPS/` (um nível abaixo não funciona).
+7. `Debug.KeyState()` retorna 0 para toda tecla no executável retail (testado
+   em 1.9.0.42). Atalhos devem ser actions do `InputManager`: override de
+   `chimeraInputCommon.conf` com o GUID vanilla, `ActionRefs +` no
+   `CharacterMovementContext` e `AddActionListener()` no script.
 
 ## Build e validação
 

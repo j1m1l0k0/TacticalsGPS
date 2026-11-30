@@ -67,7 +67,8 @@ modded class SCR_PlayerController
                 return;
         }
 
-        HandleInput(timeSlice);
+        if (m_fCommandCooldown > 0)
+            m_fCommandCooldown -= timeSlice;
 
         bool menuOpen = GetGame().GetMenuManager().IsAnyMenuOpen();
 
@@ -126,72 +127,76 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
-    // Atalhos pelo teclado numérico (com NumLock ligado). Sequência a partir de 0:
+    // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
     //   Numpad0 = SVD, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores.
-    // Leitura direta das teclas, sem action nem arquivo de config de input.
-    protected void ArmCommand(KeyCode key)
+    // Debug.KeyState() nao e alimentado no executavel retail, entao as teclas
+    // sao lidas como actions do InputManager (config de input do addon).
+    protected void RegisterCommands()
     {
-        Debug.ClearKey(key);
-        m_fCommandCooldown = 0.5;
+        InputManager im = GetGame().GetInputManager();
+        if (!im)
+            return;
+
+        im.AddActionListener(GPS_Config.ACTION_GEAR, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_BOTS, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_HELICOPTERS, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
     }
 
     //------------------------------------------------------------------------------------------------
-    protected void HandleInput(float dt)
+    protected void UnregisterCommands()
     {
-        if (m_fCommandCooldown > 0)
-        {
-            m_fCommandCooldown -= dt;
+        InputManager im = GetGame().GetInputManager();
+        if (!im)
             return;
-        }
+
+        im.RemoveActionListener(GPS_Config.ACTION_GEAR, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_BOTS, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_HELICOPTERS, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void OnGPSAction(float value = 0.0, EActionTrigger trigger = 0, string actionName = string.Empty)
+    {
+        if (!m_bGPSReady || m_fCommandCooldown > 0)
+            return;
+        if (this != GetGame().GetPlayerController())
+            return;
+        if (GetGame().GetMenuManager().IsAnyMenuOpen())
+            return;
 
         IEntity player = GetControlledEntity();
         if (!player)
             return;
 
-        // Numpad0: SVD com mira e munição cheia.
-        if (Debug.KeyState(KeyCode.KC_NUMPAD0))
-        {
-            ArmCommand(KeyCode.KC_NUMPAD0);
-            GPS_Gear.GiveSniper(player);
-            return;
-        }
+        m_fCommandCooldown = 0.3;
 
-        // Numpad1: equipe de bots aliados que segue o jogador.
-        if (Debug.KeyState(KeyCode.KC_NUMPAD1))
+        if (actionName == GPS_Config.ACTION_GEAR)
+            GPS_Gear.GiveSniper(player);
+        else if (actionName == GPS_Config.ACTION_BOTS)
         {
-            ArmCommand(KeyCode.KC_NUMPAD1);
             if (m_GPSBots)
                 m_GPSBots.Spawn(player);
-            return;
         }
-
-        // Numpad2: helicópteros marcados no mapa/minimapa.
-        if (Debug.KeyState(KeyCode.KC_NUMPAD2))
+        else if (actionName == GPS_Config.ACTION_HELICOPTERS)
         {
-            ArmCommand(KeyCode.KC_NUMPAD2);
             if (m_GPSHelicopters)
                 m_GPSHelicopters.Spawn(player);
-            return;
         }
-
-        // Numpad3: tanques marcados no mapa/minimapa.
-        if (Debug.KeyState(KeyCode.KC_NUMPAD3))
+        else if (actionName == GPS_Config.ACTION_TANKS)
         {
-            ArmCommand(KeyCode.KC_NUMPAD3);
             if (m_GPSTanks)
                 m_GPSTanks.Spawn(player);
-            return;
         }
-
-        // Numpad4: liga/desliga os outros jogadores no mapa.
-        if (Debug.KeyState(KeyCode.KC_NUMPAD4))
+        else if (actionName == GPS_Config.ACTION_OTHERS)
         {
-            ArmCommand(KeyCode.KC_NUMPAD4);
             m_bShowOthers = !m_bShowOthers;
             if (m_GPSMarker)
                 m_GPSMarker.SetShowOthers(m_bShowOthers);
-            return;
         }
     }
 
@@ -230,6 +235,8 @@ modded class SCR_PlayerController
 
         SCR_MapEntity.GetOnMapOpenComplete().Insert(OnGPSMapOpen);
         SCR_MapEntity.GetOnMapClose().Insert(OnGPSMapClose);
+
+        RegisterCommands();
 
         m_bGPSReady = true;
     }
@@ -407,6 +414,8 @@ modded class SCR_PlayerController
     //------------------------------------------------------------------------------------------------
     protected void TeardownGPS()
     {
+        UnregisterCommands();
+
         SCR_MapEntity.GetOnMapOpenComplete().Remove(OnGPSMapOpen);
         SCR_MapEntity.GetOnMapClose().Remove(OnGPSMapClose);
 

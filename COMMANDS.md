@@ -1,12 +1,13 @@
 # Comandos do TacticalGPS
 
-Referência rápida dos atalhos e comandos do mod. Todos são lidos por script
-(`Debug.KeyState()` + `Debug.ClearKey()`), sem criar actions nem editar arquivos
-de input — por isso **não aparecem no menu de controles do jogo**.
+Referência rápida dos atalhos e comandos do mod. As teclas são **actions do
+InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
+por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
 > `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`. Isso evita conflito com
-> atalhos do jogo (por exemplo `CTRL+B`, que não funcionava de forma confiável).
+> atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
+> executável retail, por isso o mod usa actions do InputManager.
 
 ## Atalhos de teclado
 

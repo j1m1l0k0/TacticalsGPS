@@ -17,6 +17,11 @@ Agentes de código: veja `AGENTS.md` para convenções, armadilhas e validação
 TacticalGPS/
 ├── addon.gproj
 ├── README.md
+├── COMMANDS.md
+├── Configs/
+│   └── System/
+│       ├── chimeraInputCommon.conf      # actions Numpad0..4
+│       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
         └── GPS/
@@ -56,9 +61,10 @@ Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicóptero
 automaticamente no minimapa e no mapa fullscreen.
 
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
-`Numpad0` a `Numpad4`. As teclas são lidas com `Debug.KeyState()` +
-`Debug.ClearKey()`, sem criar actions nem editar arquivos de input. Por isso não
-aparecem no menu de controles e não conflitam com atalhos do jogo como `CTRL+B`.
+`Numpad0` a `Numpad4`. As teclas são lidas como **actions do InputManager**,
+definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
+`CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
+`Debug.KeyState()` não reporta teclas no executável retail do jogo.
 
 ---
 
@@ -202,7 +208,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ HandleInput()          → Numpad0..Numpad4 (SVD, bots, helis, tanques, outros)
+  ├─ InputManager actions  → Numpad0..Numpad4 (SVD, bots, helis, tanques, outros)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -282,9 +288,9 @@ pontos ciano com o nome de cada um.
   equipar com magazine cheia e carregadores extras.
 
 **`modded class SCR_PlayerController`** — ponto de entrada:
-- `OnUpdate()` — throttle + gate de autoridade local; lê os atalhos.
-- `HandleInput()` / `ArmCommand()` — Numpad0 a Numpad4 via
-  `Debug.KeyState()`/`Debug.ClearKey()`, com cooldown de 0,5 s.
+- `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
+- `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — Numpad0 a
+  Numpad4 via `AddActionListener()` do InputManager, com cooldown de 0,3 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
@@ -512,8 +518,8 @@ Funcionamento:
 - A arma entra num slot livre de `EquipedWeaponStorageComponent`; se não houver
   slot, vai para o depósito e é equipada com `TryEquipRightHandItem()`.
 - A munição é completada com `BaseMagazineComponent.SetAmmoCount(GetMaxAmmoCount())`.
-- A tecla é lida com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar actions
-  nem editar arquivos de input. Há cooldown de 1 s para evitar repetição.
+- O atalho é uma action do InputManager (`GPS_Gear`, Numpad0) registrada por
+  `AddActionListener()`; há cooldown de 0,3 s para evitar repetição.
 
 Ajustes em `GPS_Config.c`: `SNIPER_PREFAB`, `SNIPER_MAG_PREFAB` e
 `SNIPER_MAG_COUNT` (4). Para trocar de arma, basta mudar o caminho do prefab.
