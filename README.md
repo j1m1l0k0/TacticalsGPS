@@ -188,9 +188,9 @@ nem imageset. Ajuste `MARKER_ICON_RADIUS`, `MARKER_OUTLINE_WIDTH`,
 `GPS_Config.c`; o `MapItem` continua existindo só para o texto de informação
 ao passar o mouse.
 
-Pressione **O** (actions `GadgetWatch` / `MapToolWatch`) para ligar/desligar os
-**outros jogadores** no mapa: pontos ciano com o nome de cada um. `CTRL+O` está
-vinculado a `EditorSessionLoad` — é action do Workbench e não existe no jogo.
+Pressione **CTRL+SHIFT+O** para ligar/desligar os **outros jogadores** no mapa:
+pontos ciano com o nome de cada um. A tecla **O** sozinha não é usada porque
+ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
 
 **`GPS_Georeference`**
 - `CreateDefault()` — monta a referência lendo o tamanho real do mapa.
@@ -326,7 +326,7 @@ disparado). A conferência visual final ainda depende de uma sessão de jogo rea
 
 ## NPCs inimigos (pontos vermelhos)
 
-Além dos outros jogadores (ciano, ligados pela tecla **O**), o mod detecta
+Além dos outros jogadores (ciano, ligados por **CTRL+SHIFT+O**), o mod detecta
 soldados NPC hostis e desenha **pontos vermelhos** no minimapa e no mapa
 fullscreen. Não é preciso apertar nada: os inimigos aparecem automaticamente.
 

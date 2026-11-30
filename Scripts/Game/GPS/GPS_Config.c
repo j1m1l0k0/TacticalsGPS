@@ -71,8 +71,8 @@ class GPS_Config
     static const float MARKER_DOT_G = 0.45;
     static const float MARKER_DOT_B = 0.05;
 
-    // Outros jogadores: tecla O (action GadgetWatch) liga/desliga.
-    // CTRL+O é EditorSessionLoad (editor) e não existe como controle de jogo.
+    // Outros jogadores: CTRL+SHIFT+O liga/desliga.
+    // A tecla O sozinha ativa a bussola do jogo.
     static const int MAX_OTHER_PLAYERS = 32;
 
     //------------------------------------------------------------------------------------------------

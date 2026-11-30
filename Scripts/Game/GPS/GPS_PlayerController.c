@@ -129,8 +129,29 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
-    // Tecla O (action GadgetWatch / MapToolWatch) liga/desliga os outros jogadores.
-    // CTRL+O é EditorSessionLoad (somente Workbench), por isso não serve no jogo.
+    // CTRL+SHIFT+O liga/desliga os outros jogadores no mapa.
+    // A tecla O sozinha nao serve: ela ativa a bussola (GadgetWatch/MapToolWatch).
+    // Leitura direta das teclas, sem depender de action/config de input.
+    protected void CheckOthersKey()
+    {
+        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
+        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
+        int o = Debug.KeyState(KeyCode.KC_O);
+        if (ctrl == 0 || shift == 0 || o == 0)
+            return;
+
+        Debug.ClearKey(KeyCode.KC_O);
+        Debug.ClearKey(KeyCode.KC_LSHIFT);
+        Debug.ClearKey(KeyCode.KC_LCONTROL);
+
+        m_bShowOthers = !m_bShowOthers;
+        if (m_GPSMarker)
+            m_GPSMarker.SetShowOthers(m_bShowOthers);
+
+        m_fToggleCooldown = 0.35;
+    }
+
+    //------------------------------------------------------------------------------------------------
     protected void HandleInput(float dt)
     {
         if (m_fGearCooldown > 0)
@@ -139,26 +160,9 @@ modded class SCR_PlayerController
             CheckGearKey();
 
         if (m_fToggleCooldown > 0)
-        {
             m_fToggleCooldown -= dt;
-            return;
-        }
-
-        InputManager im = GetGame().GetInputManager();
-        if (!im)
-            return;
-
-        bool pressed = im.GetActionTriggered("GadgetWatch");
-        if (!pressed)
-            pressed = im.GetActionTriggered("MapToolWatch");
-        if (!pressed)
-            return;
-
-        m_bShowOthers = !m_bShowOthers;
-        if (m_GPSMarker)
-            m_GPSMarker.SetShowOthers(m_bShowOthers);
-
-        m_fToggleCooldown = 0.35;
+        else
+            CheckOthersKey();
     }
 
     //------------------------------------------------------------------------------------------------
