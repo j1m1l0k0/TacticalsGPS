@@ -37,8 +37,10 @@ class GPS_Gear
 
         EquipedWeaponStorageComponent weaponStorage = EquipedWeaponStorageComponent.Cast(player.FindComponent(EquipedWeaponStorageComponent));
 
-        // Procura um slot de arma livre; se não houver, usa o depósito e troca.
+        // Procura um slot de arma livre. Se nao houver, lembra o primeiro
+        // slot ocupado para trocar a arma antiga (Numpad0 é um respawn).
         int slot = -1;
+        IEntity oldWeapon = null;
         if (weaponStorage)
         {
             for (int i = 0; i < weaponStorage.GetSlotsCount(); i++)
@@ -47,13 +49,27 @@ class GPS_Gear
                 if (!s || s.IsLocked())
                     continue;
 
-                if (s.GetAttachedEntity() == null)
+                IEntity attached = s.GetAttachedEntity();
+                if (attached == null)
                 {
                     slot = i;
                     break;
                 }
+
+                if (!oldWeapon)
+                {
+                    oldWeapon = attached;
+                    slot = i;
+                }
             }
         }
+
+        // Troca segura: Guarda a arma atual antes de remove-la.
+        if (oldWeapon && controller.GetCurrentItemInHands() == oldWeapon)
+            controller.TryEquipRightHandItem(null, EEquipItemType.EEquipTypeUnarmedContextual, true);
+
+        if (oldWeapon && inv.TryRemoveItemFromStorage(oldWeapon, weaponStorage))
+            SCR_EntityHelper.DeleteEntityAndChildren(oldWeapon);
 
         Resource res = Resource.Load(GPS_Config.SNIPER_PREFAB);
         if (!res || !res.IsValid())

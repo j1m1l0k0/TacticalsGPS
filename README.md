@@ -65,11 +65,12 @@ Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicóptero
 (pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
 automaticamente no minimapa e no mapa fullscreen.
 
-A dança de Numpad9 é visível e estável: os soldados param, balançam o corpo,
-dão passos laterais, giram devagar, fazem gestos e emotes de torcida. Cada um
-tem ritmo, fase e estilo próprios. Não há ragdoll (ele deixava os soldados
-sentados no chão). Apertar Numpad9 de novo devolve todos ao comportamento
-normal.
+A dança de Numpad9 é **100% procedural**: não usa emotes, gestos, estilos
+predefinidos nem clipes de animação. Cada soldado recebe frequências, fases e
+amplitudes próprias; `Math.Sin`/`Math.Cos` geram a trajetória (elipse, oito,
+vai-e-volta triangular ou espiral), o giro, a inclinação e o momento do pulo.
+Ninguém repete o movimento do outro. Apertar Numpad9 de novo devolve todos ao
+comportamento normal.
 
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
 `Numpad0` a `Numpad4` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,

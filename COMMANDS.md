@@ -108,14 +108,13 @@ Todos os soldados IA dentro de `DANCE_RADIUS` (500 m) param e dançam em
 **câmera lenta**. A IA e o dano deles ficam desligados enquanto a dança está
 ligada; ao apertar Numpad9 de novo, voltam ao comportamento normal.
 
-A coreografia é procedural (sem `.anm`/`.fbx`) e usa apenas estados controláveis
-do `CharacterController`: deslocamento e giro visíveis, balanço senoidal do
-corpo, agachamento/levantamento alternado, pulos esporádicos, gestos do próprio
-jogo e emotes de torcida. Cada soldado recebe ritmo, fase e estilo próprios.
-Os compassos duram de 1,1 s a 1,4 s (`GPS_Dance.c`): dá para ver a dança sem
-parecer espasmo. **Não há ragdoll**: a versão anterior deixava os soldados
-inconscientes/sentados no chão. Soldados que chegam depois entram na dança
-automaticamente.
+A coreografia é gerada por **matemática pura** (`Math.Sin`/`Math.Cos`), sem
+emotes, gestos, estilos predefinidos do jogo, clipes `.anm`/`.fbx` ou ragdoll.
+Cada soldado recebe frequência, fase e amplitude únicas. A trajetória pode ser
+elipse, oito, vai-e-volta triangular ou espiral; o giro, a altura do corpo, a
+inclinação e o pulo são funções contínuas do tempo aplicadas como entrada
+física ao `CharacterController`. Ninguém repete o movimento do outro.
+Soldados que chegam depois entram na dança automaticamente.
 
 > A dança roda no **servidor** porque a IA é server-authoritative. O cliente
 > só pede o toggle por RPC e recebe o estado para o HUD (`DANCA AI`).

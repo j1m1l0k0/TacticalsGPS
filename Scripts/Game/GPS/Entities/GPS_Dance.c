@@ -1,70 +1,87 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Dance.c
-// Numpad9: soldados IA proximos dançam em estilos variados.
+// Numpad9: soldados IA perto do jogador dançam com movimento 100% procedural.
 //
-// Versao robusta: SEM ragdoll. O ragdoll deixava o personagem inconsciente e
-// "sentado" no chao quando a animacao de levanta-lo nao terminava. A coreografia
-// usa apenas estados controlaveis do CharacterController:
-//   - SetMovement / SetHeadingAngle (deslocamento e giro visiveis);
-//   - SetDynamicStance / SetWantedLeaning (balanco do corpo);
-//   - SetStanceChange / SetJump (passos e pulos esporadicos);
-//   - TryStartCharacterGesture (gestos do proprio jogo);
-//   - emotes de loitering (CHEERING, BOOING, SIGN_HOLDING).
+// A coreografia e gerada por matematica + fisica de mola amortecida
+// (Lei de Hooke: F = -k*x - c*v), exatamente como no modelo NPCDanceController
+// enviado: BPM -> omega = (BPM/60)*2*PI; alvo senoidal do quadril; mola com
+// inercia/exagero; rotacoes de quadril, tronco e cabeca com defasagem;
+// cambalhota e salto de bailarina com trajetoria parabolica.
 //
-// Tudo roda no SERVIDOR (a IA e server-authoritative). O cliente apenas pede o
-// toggle por RPC. A IA e o dano ficam desligados durante a danca e sao
-// restaurados ao desligar. O tick e repetido a 10 Hz por CallLater.
+// Como o addon nao pode criar .agr/.anm, os sinais do Animation Graph sao
+// substituidos por entradas do CharacterController (movimento, heading, stance,
+// leaning, jump) e, na cambalhota, por rotacao procedural do osso Hips via
+// Animation.SetBone. Nada de emotes, gestos ou estilos predefinidos do jogo.
+//
+// Tudo roda no SERVIDOR (IA e server-authoritative). O cliente so pede o toggle
+// por RPC. Tick repetido a 10 Hz por CallLater, sem trabalho por frame.
 //------------------------------------------------------------------------------------------------
 
-enum GPS_EDanceStyle
-{
-    CHEER,
-    BOO,
-    SIGN,
-    ROBOT,
-    TORNADO,
-    HOP,
-    DISCO,
-    MOONWALK,
-    COUNT
-}
-
-//------------------------------------------------------------------------------------------------
 class GPS_DanceDancer
 {
     RplId m_Id;
-    int m_iStyle;
-    int m_iMoveDir;
-    int m_iPhase;
+
+    // Parametros musicais / de mola (sorteados por soldado).
+    float m_fBPM;
+    float m_fLateralAmp;
+    float m_fFrontAmp;
+    float m_fBounceAmp;
+    float m_fPhaseLag;
+    float m_fSpringK;
+    float m_fSpringC;
+    float m_fElapsed;
+    float m_fSpeed;
+    float m_fBaseHeading;
+    float m_fNextSpecial;
+
+    // Estado da mola amortecida do quadril.
+    vector m_vSpringPos;
+    vector m_vSpringVel;
+
+    // Estado do numero especial (0 = cambalhota, 1 = bailarina).
+    int m_iSpecial;
+    float m_fSpecialTimer;
+    float m_fSpecialDuration;
+    float m_fSpecialStartYaw;
+    float m_fSpecialDegrees;
+    float m_fJumpForce;
     int m_iJumpHold;
-    int m_iLoiterAttempts;
-    float m_fActionTimer;
-    float m_fLoiterGrace;
-    float m_fMoveSpeed;
-    float m_fSpinSpeed;
-    float m_fGroovePhase;
-    float m_fGrooveSpeed;
+    TNodeId m_iHipsBone;
+    bool m_bHipsBoneReady;
+
     bool m_bAIWasActive;
     bool m_bDamageWasEnabled;
 
     //------------------------------------------------------------------------------------------------
-    void GPS_DanceDancer(RplId id, int style)
+    void GPS_DanceDancer(RplId id)
     {
         m_Id = id;
-        m_iStyle = style;
-        m_iMoveDir = 1;
-        if (Math.RandomInt(0, 2) == 0)
-            m_iMoveDir = -1;
 
-        m_iPhase = 0;
+        m_fBPM = Math.RandomFloat(90.0, 155.0);
+        m_fLateralAmp = Math.RandomFloat(0.18, 0.38);
+        m_fFrontAmp = m_fLateralAmp * Math.RandomFloat(0.5, 0.9);
+        m_fBounceAmp = Math.RandomFloat(0.08, 0.18);
+        m_fPhaseLag = Math.RandomFloat(0.4, 1.2);
+        m_fSpringK = Math.RandomFloat(30.0, 60.0);
+        m_fSpringC = Math.RandomFloat(2.0, 5.0);
+        m_fElapsed = Math.RandomFloat(0.0, 8.0);
+        m_fSpeed = Math.RandomFloat(0.6, 1.1);
+        m_fBaseHeading = 0;
+        m_fNextSpecial = Math.RandomFloat(6.0, 14.0);
+
+        m_vSpringPos = "0 0 0";
+        m_vSpringVel = "0 0 0";
+
+        m_iSpecial = -1;
+        m_fSpecialTimer = 0;
+        m_fSpecialDuration = 0;
+        m_fSpecialStartYaw = 0;
+        m_fSpecialDegrees = 0;
+        m_fJumpForce = 0;
         m_iJumpHold = 0;
-        m_iLoiterAttempts = 0;
-        m_fActionTimer = Math.RandomFloat(0.4, 1.0);
-        m_fLoiterGrace = 0;
-        m_fMoveSpeed = 0.7;
-        m_fSpinSpeed = 0;
-        m_fGroovePhase = Math.RandomFloat(0, Math.PI2);
-        m_fGrooveSpeed = Math.RandomFloat(0.9, 1.4);
+        m_iHipsBone = 0;
+        m_bHipsBoneReady = false;
+
         m_bAIWasActive = false;
         m_bDamageWasEnabled = false;
     }
@@ -73,11 +90,7 @@ class GPS_DanceDancer
 //------------------------------------------------------------------------------------------------
 class GPS_Dance
 {
-    // Valores de SCR_M_ELoiteringType (addon compilado nao ve o modded enum).
-    protected static const int LOITER_NONE = 0;
-    protected static const int LOITER_CHEERING = 9;
-    protected static const int LOITER_BOOING = 10;
-    protected static const int LOITER_SIGN_HOLDING = 11;
+    protected static const float GRAVITY = 9.81;
 
     protected static ref array<ref GPS_DanceDancer> s_aDancers = new array<ref GPS_DanceDancer>();
     protected static bool s_bActive;
@@ -92,7 +105,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // SERVIDOR: liga/desliga. Retorna o novo estado para o HUD do cliente.
     static bool ToggleForPlayer(int playerId)
     {
         if (!Replication.IsServer() || playerId < 1)
@@ -198,9 +210,6 @@ class GPS_Dance
                 continue;
             }
 
-            // Nao dançamos cadaveres nem personagens em estado de inconsciente.
-            // SetUnconscious(false) garante que ninguem fique "sentado" se o
-            // jogo tiver colocado o soldado nesse estado por outro motivo.
             if (life != ECharacterLifeState.ALIVE || ctrl.IsUnconscious())
             {
                 ctrl.SetUnconscious(false);
@@ -297,9 +306,9 @@ class GPS_Dance
 
         foreach (RplId id : ids)
         {
-            GPS_DanceDancer dancer = new GPS_DanceDancer(id, PickStyle());
+            GPS_DanceDancer dancer = new GPS_DanceDancer(id);
             s_aDancers.Insert(dancer);
-            ApplyStyle(dancer);
+            ApplyDancer(dancer);
         }
 
         if (s_bActive)
@@ -319,30 +328,7 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    protected static int PickStyle()
-    {
-        int roll = Math.RandomInt(0, 100);
-
-        if (roll < 12)
-            return GPS_EDanceStyle.CHEER;
-        if (roll < 24)
-            return GPS_EDanceStyle.BOO;
-        if (roll < 36)
-            return GPS_EDanceStyle.SIGN;
-        if (roll < 52)
-            return GPS_EDanceStyle.ROBOT;
-        if (roll < 66)
-            return GPS_EDanceStyle.TORNADO;
-        if (roll < 80)
-            return GPS_EDanceStyle.HOP;
-        if (roll < 92)
-            return GPS_EDanceStyle.DISCO;
-
-        return GPS_EDanceStyle.MOONWALK;
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static void ApplyStyle(GPS_DanceDancer dancer)
+    protected static void ApplyDancer(GPS_DanceDancer dancer)
     {
         IEntity ent = GPS_AICrew.ResolveEntity(dancer.m_Id);
         SCR_ChimeraCharacter ch = SCR_ChimeraCharacter.Cast(ent);
@@ -358,257 +344,165 @@ class GPS_Dance
         ctrl.SetUnconscious(false);
         ResetController(ctrl);
 
-        int loiter = GetLoiterType(dancer.m_iStyle);
-        if (loiter != LOITER_NONE)
+        dancer.m_fBaseHeading = ch.GetYawPitchRoll()[0];
+
+        Animation anim = ch.GetAnimation();
+        if (anim)
         {
-            dancer.m_fLoiterGrace = 2.5;
-            dancer.m_iLoiterAttempts = 0;
-            ctrl.StartLoitering(null, loiter, true, false, false);
-            return;
+            dancer.m_iHipsBone = anim.GetBoneIndex("Hips");
+            dancer.m_bHipsBoneReady = dancer.m_iHipsBone != 0;
         }
-
-        SetupProcedural(dancer, ctrl);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // Parametros iniciais. Velocidades visiveis, mas sem exageros: o olho ve o
-    // soldado dançando e ninguem fica parado ou "sentado".
-    protected static void SetupProcedural(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
-    {
-        dancer.m_iPhase = 0;
-        dancer.m_fActionTimer = Math.RandomFloat(0.4, 1.0);
-        dancer.m_fMoveSpeed = 0.75;
-        dancer.m_fSpinSpeed = 0;
-        ctrl.SetWantedLeaning(0);
-        ctrl.SetDynamicStance(1.0);
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.ROBOT)
-        {
-            dancer.m_fMoveSpeed = 0.75;
-            return;
-        }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO)
-        {
-            dancer.m_fMoveSpeed = 0.6;
-            dancer.m_fSpinSpeed = Math.RandomFloat(70.0, 110.0);
-            if (Math.RandomInt(0, 2) == 0)
-                dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
-            return;
-        }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.HOP)
-        {
-            dancer.m_fMoveSpeed = 0.85;
-            return;
-        }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.DISCO)
-        {
-            dancer.m_fMoveSpeed = 0.6;
-            dancer.m_fSpinSpeed = Math.RandomFloat(45.0, 75.0);
-            if (Math.RandomInt(0, 2) == 0)
-                dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
-            return;
-        }
-
-        dancer.m_fMoveSpeed = 0.7; // MOONWALK
     }
 
     //------------------------------------------------------------------------------------------------
     protected static void TickDancer(GPS_DanceDancer dancer, SCR_ChimeraCharacter ch, SCR_CharacterControllerComponent ctrl, float dt)
     {
-        int loiter = GetLoiterType(dancer.m_iStyle);
+        dancer.m_fElapsed += dt;
 
-        // Estilos de torcida: o emote e uma animacao real do jogo e ja e visivel.
-        if (loiter != LOITER_NONE)
+        float omega = (dancer.m_fBPM / 60.0) * Math.PI2;
+        float t = dancer.m_fElapsed * omega;
+        float s = Math.Sin(t);
+
+        // 1. Alvo senoidal do quadril: balanco lateral, quicada dupla e
+        //    rebolado redondo (Y para cima, convenção do Enfusion).
+        vector targetPos;
+        targetPos[0] = s * dancer.m_fLateralAmp;
+        targetPos[1] = -Math.AbsFloat(s) * dancer.m_fBounceAmp;
+        targetPos[2] = Math.Cos(t) * dancer.m_fFrontAmp;
+
+        // 2. Mola amortecida (Lei de Hooke com massa = 1).
+        vector displacement = dancer.m_vSpringPos - targetPos;
+        vector acceleration = (displacement * -dancer.m_fSpringK) + (dancer.m_vSpringVel * -dancer.m_fSpringC);
+        dancer.m_vSpringVel = dancer.m_vSpringVel + (acceleration * dt);
+        dancer.m_vSpringPos = dancer.m_vSpringPos + (dancer.m_vSpringVel * dt);
+
+        // 3. Rotacoes do quadril e contrapeso defasado do tronco/cabeca.
+        float hipsRoll = dancer.m_vSpringPos[0] * 110.0;
+        float hipsYaw = s * 30.0;
+        float hipsPitch = Math.Cos(t) * 18.0;
+        float chestRoll = -Math.Sin(t - dancer.m_fPhaseLag) * 22.0;
+        float headYaw = -hipsYaw - chestRoll;
+
+        float heading = dancer.m_fBaseHeading + hipsYaw + headYaw * 0.15;
+
+        // 4. Numero especial: cambalhota ou bailarina, com arco parabolico.
+        if (dancer.m_iSpecial >= 0)
         {
-            if (ctrl.IsLoitering())
-                return;
+            dancer.m_fSpecialTimer += dt;
+            float progress = Math.Clamp(dancer.m_fSpecialTimer / dancer.m_fSpecialDuration, 0.0, 1.0);
+            float eased = progress - (Math.Sin(Math.PI2 * progress) / Math.PI2);
 
-            dancer.m_fLoiterGrace -= dt;
-            if (dancer.m_fLoiterGrace > 0)
-                return;
-
-            dancer.m_iLoiterAttempts++;
-            if (dancer.m_iLoiterAttempts >= 3)
+            if (dancer.m_iSpecial == 1)
             {
-                ctrl.StopLoitering(false);
-                dancer.m_iStyle = GPS_EDanceStyle.ROBOT;
-                SetupProcedural(dancer, ctrl);
-                return;
+                heading = dancer.m_fSpecialStartYaw + eased * dancer.m_fSpecialDegrees;
+            }
+            else
+            {
+                float flipPitch = -eased * 360.0;
+                Animation anim = ch.GetAnimation();
+                if (anim && dancer.m_bHipsBoneReady)
+                    anim.SetBone(ch, dancer.m_iHipsBone, { flipPitch, 0, 0 }, "0 0 0", 1.0);
             }
 
-            ctrl.StartLoitering(null, loiter, true, false, false);
-            dancer.m_fLoiterGrace = 2.0;
-            return;
+            if (dancer.m_fSpecialTimer >= dancer.m_fSpecialDuration)
+            {
+                if (dancer.m_iSpecial == 0)
+                {
+                    Animation anim = ch.GetAnimation();
+                    if (anim && dancer.m_bHipsBoneReady)
+                        anim.SetBone(ch, dancer.m_iHipsBone, "0 0 0", "0 0 0", 1.0);
+                    // Impacto no pouso injeta velocidade na mola.
+                    dancer.m_vSpringVel[1] = -dancer.m_fJumpForce * 0.6;
+                }
+                else
+                {
+                    heading = dancer.m_fSpecialStartYaw;
+                }
+
+                dancer.m_iSpecial = -1;
+            }
         }
-
-        // Estilos procedurais: balanco continuo + acoes ritmicas + deslocamento.
-        TickJumpRoll(dancer, ctrl);
-        ApplyGroove(dancer, ctrl, dt);
-
-        dancer.m_fActionTimer -= dt;
-        if (dancer.m_fActionTimer <= 0)
+        else
         {
-            dancer.m_fActionTimer = GetActionInterval(dancer.m_iStyle);
-            dancer.m_iPhase++;
-            DoProceduralAction(dancer, ch, ctrl);
+            dancer.m_fNextSpecial -= dt;
+            if (dancer.m_fNextSpecial <= 0)
+            {
+                StartSpecial(dancer, ctrl, heading);
+                dancer.m_fNextSpecial = Math.RandomFloat(8.0, 16.0);
+            }
         }
 
-        ctrl.SetMovement(dancer.m_fMoveSpeed, GetMoveVector(dancer));
-
-        if (dancer.m_fSpinSpeed != 0)
+        // 5. Aplica tudo como entrada fisica do personagem.
+        vector dir;
+        dir[0] = dancer.m_vSpringPos[0];
+        dir[1] = 0;
+        dir[2] = dancer.m_vSpringPos[2];
+        float len = Math.Sqrt(dir[0] * dir[0] + dir[2] * dir[2]);
+        if (len > 0.001)
         {
-            float yawDeg = ch.GetYawPitchRoll()[0];
-            yawDeg += dancer.m_fSpinSpeed * dt;
-            ctrl.SetHeadingAngle(yawDeg * Math.DEG2RAD, false);
+            dir[0] = dir[0] / len;
+            dir[2] = dir[2] / len;
         }
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static void DoProceduralAction(GPS_DanceDancer dancer, SCR_ChimeraCharacter ch, SCR_CharacterControllerComponent ctrl)
-    {
-        if (dancer.m_iStyle == GPS_EDanceStyle.ROBOT)
+        else
         {
-            if (dancer.m_iPhase % 2 == 0)
-                ctrl.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOCROUCH);
-            else
-                ctrl.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
-
-            if (dancer.m_iPhase % 3 == 0)
-                PlayGesture(ctrl);
-            if (dancer.m_iPhase % 6 == 0)
-                dancer.m_iMoveDir = -dancer.m_iMoveDir;
-            return;
+            dir[0] = 0;
+            dir[2] = 1;
         }
+        ctrl.SetMovement(dancer.m_fSpeed, dir);
 
-        if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO)
+        ctrl.SetHeadingAngle(heading * Math.DEG2RAD, false);
+
+        float stance = 0.90 + dancer.m_vSpringPos[1] * 0.8;
+        if (stance < 0.78)
+            stance = 0.78;
+        if (stance > 1.0)
+            stance = 1.0;
+        ctrl.SetDynamicStance(stance);
+
+        float lean = hipsRoll / 120.0 + chestRoll / 180.0;
+        if (lean > 0.45)
+            lean = 0.45;
+        if (lean < -0.45)
+            lean = -0.45;
+        ctrl.SetWantedLeaning(lean);
+
+        if (dancer.m_iSpecial < 0 && dancer.m_fNextSpecial > 0.5 && s > 0.985 && dancer.m_iJumpHold <= 0)
         {
-            if (dancer.m_iPhase % 2 == 0)
-                PlayGesture(ctrl);
-            if (dancer.m_iPhase % 3 == 0)
-                dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
-            return;
+            ctrl.SetJump(1.0);
+            dancer.m_iJumpHold = 3;
         }
 
-        if (dancer.m_iStyle == GPS_EDanceStyle.HOP)
+        TickJump(dancer, ctrl);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected static void StartSpecial(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl, float currentHeading)
+    {
+        dancer.m_fSpecialTimer = 0;
+        dancer.m_fSpecialStartYaw = currentHeading;
+
+        if (Math.RandomInt(0, 2) == 0)
         {
-            if (dancer.m_iPhase % 3 == 0)
-                StartJump(dancer, ctrl);
-            if (dancer.m_iPhase % 4 == 0)
-                PlayGesture(ctrl);
-            if (dancer.m_iPhase % 5 == 0)
-                dancer.m_iMoveDir = -dancer.m_iMoveDir;
-            return;
+            // Cambalhota: giro de 360 no osso Hips durante o tempo de voo.
+            dancer.m_iSpecial = 0;
+            dancer.m_fJumpForce = Math.RandomFloat(5.0, 6.5);
+            dancer.m_fSpecialDegrees = 360.0;
         }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.DISCO)
+        else
         {
-            if (dancer.m_iPhase % 2 == 0)
-                PlayGesture(ctrl);
-            if (dancer.m_iPhase % 3 == 0)
-                dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
-            if (dancer.m_iPhase % 4 == 0)
-                dancer.m_iMoveDir = -dancer.m_iMoveDir;
-            return;
+            // Bailarina: 1 ou 2 voltas no ar com aceleracao no fechamento.
+            dancer.m_iSpecial = 1;
+            dancer.m_fJumpForce = Math.RandomFloat(4.5, 5.5);
+            dancer.m_fSpecialDegrees = 360.0 * Math.RandomInt(1, 3);
         }
 
-        // MOONWALK
-        if (dancer.m_iPhase % 3 == 0)
-            PlayGesture(ctrl);
-        if (dancer.m_iPhase % 4 == 0)
-            dancer.m_iMoveDir = -dancer.m_iMoveDir;
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // Balanco continuo: senoide por soldado. Nunca baixa o stance a ponto de
-    // parecer que o soldado sentou no chao.
-    protected static void ApplyGroove(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl, float dt)
-    {
-        dancer.m_fGroovePhase += dt * dancer.m_fGrooveSpeed;
-        if (dancer.m_fGroovePhase > Math.PI2)
-            dancer.m_fGroovePhase -= Math.PI2;
-
-        float sway = Math.Sin(dancer.m_fGroovePhase);
-        float lean = Math.Cos(dancer.m_fGroovePhase);
-
-        ctrl.SetDynamicStance(0.90 + 0.08 * sway);
-        ctrl.SetWantedLeaning(0.25 * lean);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static vector GetMoveVector(GPS_DanceDancer dancer)
-    {
-        if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO || dancer.m_iStyle == GPS_EDanceStyle.DISCO)
-            return { 0, 0, 1 };
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.MOONWALK)
-            return { 0, 0, -1 };
-
-        float dir = (float)dancer.m_iMoveDir;
-        return { dir, 0, 0 };
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static float GetActionInterval(int style)
-    {
-        if (style == GPS_EDanceStyle.ROBOT)
-            return 1.2;
-        if (style == GPS_EDanceStyle.TORNADO)
-            return 1.4;
-        if (style == GPS_EDanceStyle.HOP)
-            return 1.1;
-        if (style == GPS_EDanceStyle.DISCO)
-            return 1.3;
-        if (style == GPS_EDanceStyle.MOONWALK)
-            return 1.2;
-
-        return 1.2;
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static int GetLoiterType(int style)
-    {
-        if (style == GPS_EDanceStyle.CHEER)
-            return LOITER_CHEERING;
-        if (style == GPS_EDanceStyle.BOO)
-            return LOITER_BOOING;
-        if (style == GPS_EDanceStyle.SIGN)
-            return LOITER_SIGN_HOLDING;
-
-        return LOITER_NONE;
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static void PlayGesture(SCR_CharacterControllerComponent ctrl)
-    {
-        int gesture = ECharacterGestures.POINT_WITH_FINGER;
-
-        int pick = Math.RandomInt(0, 6);
-        if (pick == 1)
-            gesture = ECharacterGestures.COMMAND_STOP;
-        else if (pick == 2)
-            gesture = ECharacterGestures.COMMAND_FOLLOW;
-        else if (pick == 3)
-            gesture = ECharacterGestures.COMMAND_MOVE;
-        else if (pick == 4)
-            gesture = ECharacterGestures.SALUTE;
-        else if (pick == 5)
-            gesture = ECharacterGestures.COMMAND_GET_IN;
-
-        ctrl.TryStartCharacterGesture(gesture, 1600);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    protected static void StartJump(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
-    {
-        ctrl.SetJump(1.0);
+        dancer.m_fSpecialDuration = (2.0 * dancer.m_fJumpForce) / GRAVITY;
         dancer.m_iJumpHold = 3;
+        ctrl.SetJump(1.0);
     }
 
     //------------------------------------------------------------------------------------------------
-    protected static void TickJumpRoll(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
+    protected static void TickJump(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
     {
         if (dancer.m_iJumpHold <= 0)
             return;
@@ -689,12 +583,15 @@ class GPS_Dance
         SCR_CharacterControllerComponent ctrl = SCR_CharacterControllerComponent.Cast(ch.GetCharacterController());
         if (ctrl)
         {
-            ctrl.StopLoitering(false);
             ctrl.SetUnconscious(false);
             ResetController(ctrl);
+        }
 
-            if (ctrl.GetLifeState() == ECharacterLifeState.ALIVE)
-                ctrl.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
+        if (dancer.m_iSpecial == 0 && dancer.m_bHipsBoneReady)
+        {
+            Animation anim = ch.GetAnimation();
+            if (anim)
+                anim.SetBone(ch, dancer.m_iHipsBone, "0 0 0", "0 0 0", 1.0);
         }
 
         RestoreDamage(dancer, ch);

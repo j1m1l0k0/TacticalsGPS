@@ -114,9 +114,12 @@ Scripts/Game/GPS/
    Munição infinita tem que ser recarregada no servidor via RPC; foguetes
    precisam de uma entidade nova por cano (`SpawnEntityPrefab` + `ReloadBarrel`),
    não de `SetAmmoCount`.
-11. A dança (Numpad9) **nunca usa ragdoll**: `RefreshRagdoll(0.0)` não garante
-   que o soldado acorde, e ele termina sentado no chão. Use somente estados do
-   `CharacterController` e chame `SetUnconscious(false)` ao iniciar/parar.
+11. A dança (Numpad9) **nunca usa ragdoll** (`RefreshRagdoll(0.0)` não garante
+   que o soldado acorde, e ele termina sentado no chão) e **nunca usa emotes,
+   gestos ou estilos predefinidos do jogo**. O movimento é gerado por
+   `Math.Sin`/`Math.Cos` com parâmetros sorteados por soldado e aplicado como
+   entrada ao `CharacterController`. Chame `SetUnconscious(false)` ao
+   iniciar/parar.
 
 ## Build e validação
 
