@@ -123,7 +123,7 @@ class GPS_Config
     static const ResourceName BOT_GROUP_PREFAB = "Prefabs/AI/Groups/Group_Base.et";
 
     // Quantidade e distancia do spawn em relacao ao jogador.
-    static const int BOT_COUNT = 3;
+    static const int BOT_COUNT = 4;
     static const float BOT_SPAWN_RADIUS = 8.0;
 
     // Pontos amigos (verde) no minimapa e no mapa fullscreen.
@@ -137,6 +137,9 @@ class GPS_Config
     static const int HELI_COUNT = 1;
     static const float HELI_SPAWN_RADIUS = 20.0;
     static const float HELI_SPAWN_HEIGHT_OFFSET = 1.0;
+
+    // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
+    static const ResourceName HELI_PILOT_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
     static const float HELI_DOT_RADIUS = 5.0;
     static const float HELI_DOT_RADIUS_MAP = 6.0;
 
@@ -152,6 +155,11 @@ class GPS_Config
     static const float TANK_SPAWN_HEIGHT_OFFSET = 0.5;
     static const float TANK_DOT_RADIUS = 5.0;
     static const float TANK_DOT_RADIUS_MAP = 6.0;
+
+    // Motorista IA ("loucao"): entra como piloto/motorista e recebe um waypoint
+    // de movimento para dirigir agressivamente pelo terreno.
+    static const ResourceName TANK_DRIVER_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Crew.et";
+    static const float TANK_WANDER_DISTANCE = 600.0;
 
     //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (Numpad0)

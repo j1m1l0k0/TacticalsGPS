@@ -96,6 +96,12 @@ class GPS_Tanks
             if (!tank)
                 continue;
 
+            // Motorista IA ("loucao"): entra no assento e recebe um destino
+            // aleatorio para dirigir pelo terreno.
+            SCR_AIGroup crewGroup;
+            GPS_AICrew.PutInVehicle(tank, GPS_Config.TANK_DRIVER_PREFAB, EAICompartmentType.Pilot, crewGroup);
+            GPS_AICrew.DriveTo(crewGroup, spawnPos, GPS_Config.TANK_WANDER_DISTANCE);
+
             m_aTanks.Insert(tank);
         }
 

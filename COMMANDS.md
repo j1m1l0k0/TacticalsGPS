@@ -43,14 +43,16 @@ carregadores extras. A entrega é local: servidores autoritários podem rejeitar
 a inserção no inventário (para multiplayer, mover para RPC no servidor).
 
 ### Numpad1 — Equipe de bots
-Spawna 3 soldados IA da sua facção a 8 m do jogador. Eles seguem o jogador e
+Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles seguem o jogador e
 aparecem como pontos verdes.
 
 ### Numpad2 — Helicópteros
-Spawna 1 helicóptero a 20 m do jogador, marcado com ponto amarelo.
+Spawna 1 helicóptero a 20 m do jogador, com **piloto IA ativo** no assento de
+piloto. Marcado com ponto amarelo.
 
 ### Numpad3 — Tanques
-Spawna 3 tanques a 18 m do jogador, marcados com pontos laranja. Os prefabs são
+Spawna 3 tanques a 18 m do jogador, cada um com **motorista IA "loucao"** que
+dirige até um ponto aleatório. Marcados com pontos laranja. Os prefabs são
 configuráveis em `GPS_Config.c`.
 
 ### Numpad4 — Outros jogadores

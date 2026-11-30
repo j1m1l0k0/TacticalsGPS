@@ -52,7 +52,7 @@ TacticalGPS/
 | **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
 | **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
 | **Numpad2** | Spawna helicóptero(s) e marca no mapa/minimapa |
-| **Numpad3** | Spawna os 3 tanques configurados e marca no mapa/minimapa |
+| **Numpad3** | Spawna os 3 tanques configurados com motorista IA e marca no mapa/minimapa |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
@@ -447,7 +447,7 @@ categoria não são detectados.
 
 ## Equipe de bots aliados (Numpad1)
 
-Pressione **Numpad1** para spawnar uma pequena equipe de soldados IA da sua
+Pressione **Numpad1** para spawnar uma equipe de **4 soldados IA** da sua
 facção, perto do jogador. Os bots recebem a facção do jogador, entram em um
 grupo de IA e recebem waypoint de seguir (`AIWaypoint_Follow`), para acompanhar
 o jogador durante a missão.
@@ -472,10 +472,13 @@ Pressione **Numpad2** para spawnar helicóptero(s) perto do jogador e marcá-los
 no minimapa e no mapa fullscreen.
 
 - `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
+- Um **piloto IA ativo** entra no assento de piloto (`GPS_AICrew.c` reserva o
+  compartimento e envia a action de embarque).
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
 - Ajustes em `GPS_Config.c`: `HELI_PREFAB`, `HELI_COUNT`, `HELI_SPAWN_RADIUS`,
-  `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
+  `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB`, `HELI_DOT_RADIUS`,
+  `HELI_DOT_RADIUS_MAP`.
 
 Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
 autoritativo multiplayer pode ser rejeitado. O prefab padrão é
@@ -487,14 +490,15 @@ outro veículo.
 ## Tanques (Numpad3)
 
 Pressione **Numpad3** para spawnar os 3 tanques configurados perto do jogador
-e marcá-los no minimapa e no mapa fullscreen.
+e marcá-los no minimapa e no mapa fullscreen. Cada tanque recebe um **motorista
+IA "loucao"** que entra no assento e recebe um waypoint de movimento aleatório.
 
 - `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
 - A posição é relida a cada tick, então o marcador acompanha o tanque se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos laranja**.
 - Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_COUNT`,
-  `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DOT_RADIUS`,
-  `TANK_DOT_RADIUS_MAP`.
+  `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DRIVER_PREFAB`,
+  `TANK_WANDER_DISTANCE`, `TANK_DOT_RADIUS`, `TANK_DOT_RADIUS_MAP`.
 
 Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
 autoritativo multiplayer pode ser rejeitado. Os prefabs padrão são configuráveis

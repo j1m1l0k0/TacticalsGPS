@@ -36,6 +36,7 @@ Scripts/Game/GPS/
 │   ├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
 │   └── GPS_MiniMap.c           # minimapa estilo GTA
 ├── Entities/
+│   ├── GPS_AICrew.c            # tripulação IA (piloto/motorista) dos veículos
 │   ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
 │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
 │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)

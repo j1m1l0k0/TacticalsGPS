@@ -85,6 +85,9 @@ class GPS_Helicopters
             if (!heli)
                 continue;
 
+            // Piloto IA ativo: reserva o assento de piloto e entra no veiculo.
+            GPS_AICrew.PutInVehicle(heli, GPS_Config.HELI_PILOT_PREFAB, EAICompartmentType.Pilot);
+
             m_aHelis.Insert(heli);
         }
 
