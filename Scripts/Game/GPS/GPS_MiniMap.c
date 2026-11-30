@@ -30,6 +30,7 @@ class GPS_MiniMap
     protected ref PolygonDrawCommand m_ArrowFill;
     protected ref PolygonDrawCommand m_ArrowOutline;
     protected ref array<ref LineDrawCommand> m_BorderLines;
+    protected ref array<ref PolygonDrawCommand> m_EnemyDots;
 
     //------------------------------------------------------------------------------------------------
     bool IsOpen()
@@ -246,6 +247,18 @@ class GPS_MiniMap
             m_Commands.Insert(line);
         }
 
+        // Pontos vermelhos dos inimigos ficam abaixo da seta do jogador.
+        m_EnemyDots = new array<ref PolygonDrawCommand>();
+        Color enemyColor = new Color(1.0, 0.12, 0.08, 1.0);
+        for (int e = 0; e < GPS_Config.MAX_ENEMIES; e++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = enemyColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_EnemyDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+
         m_ArrowOutline = new PolygonDrawCommand();
         m_ArrowOutline.m_iColor = borderColor.PackToInt();
         m_ArrowOutline.m_Vertices = new array<float>();
@@ -270,7 +283,7 @@ class GPS_MiniMap
 
     //------------------------------------------------------------------------------------------------
     // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
-    void Update(vector pos, float heading)
+    void Update(vector pos, float heading, GPS_EnemyRadar radar)
     {
         if (!m_bOpen || !m_bReady || !m_MapEntity)
             return;
@@ -289,7 +302,61 @@ class GPS_MiniMap
         m_MapEntity.WorldToScreenCustom(pos[0], pos[2], sx, sy, zoom, false);
         m_MapEntity.SetPan(sx, sy);
 
+        DrawEnemies(radar, pos);
         DrawArrow(heading);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Projeta os inimigos no minimapa em relação ao jogador (que fica no centro).
+    protected void DrawEnemies(GPS_EnemyRadar radar, vector playerPos)
+    {
+        if (!m_wOverlay || !m_EnemyDots || !m_MapEntity || !radar)
+            return;
+
+        float w, h;
+        m_wOverlay.GetScreenSize(w, h);
+        float cx = w * 0.5;
+        float cy = h * 0.5;
+
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+        int px, py;
+        m_MapEntity.WorldToScreenCustom(playerPos[0], playerPos[2], px, py, zoom, false);
+
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        float radius = GPS_Config.ENEMY_DOT_RADIUS;
+        int count = radar.Count();
+
+        for (int i = 0; i < m_EnemyDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_EnemyDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = radar.Get(i);
+            int ex, ey;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], ex, ey, zoom, false);
+
+            float sx = cx + ws.DPIScale(ex - px);
+            float sy = cy + ws.DPIScale(ey - py);
+
+            // Fora da moldura: não desenha (evita pontos em cima das barras).
+            if (sx < -radius || sy < -radius || sx > w + radius || sy > h + radius)
+            {
+                m_EnemyDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_EnemyDots[i].m_Vertices = verts;
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -385,6 +452,7 @@ class GPS_MiniMap
         m_ArrowFill = null;
         m_ArrowOutline = null;
         m_BorderLines = null;
+        m_EnemyDots = null;
         m_bShown = false;
     }
 }

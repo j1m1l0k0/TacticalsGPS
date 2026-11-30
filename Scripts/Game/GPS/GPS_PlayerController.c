@@ -17,6 +17,7 @@ modded class SCR_PlayerController
     protected ref GPS_HUD m_GPSHud;
     protected ref GPS_MapMarker m_GPSMarker;
     protected ref GPS_MiniMap m_GPSMiniMap;
+    protected ref GPS_EnemyRadar m_GPSRadar;
 
     protected bool m_bGPSReady;
     protected bool m_bGeoFromMap;
@@ -144,6 +145,7 @@ modded class SCR_PlayerController
         m_GPSMarker = new GPS_MapMarker();
         m_GPSHud = new GPS_HUD();
         m_GPSMiniMap = new GPS_MiniMap();
+        m_GPSRadar = new GPS_EnemyRadar();
 
         if (!m_GPSHud.Create())
         {
@@ -219,6 +221,11 @@ modded class SCR_PlayerController
         vector pos = player.GetOrigin();
         vector ypr = player.GetYawPitchRoll();
         float yaw = GPS_Format.NormalizeHeading(ypr[0] + GPS_Config.HEADING_OFFSET);
+
+        // Varredura de NPCs hostis (a cada 0.5 s, posições relidas a 10 Hz).
+        if (m_GPSRadar)
+            m_GPSRadar.Update(dt, player);
+
         PlayerManager pm = GetGame().GetPlayerManager();
         int localId = -1;
         if (pm)
@@ -249,10 +256,10 @@ modded class SCR_PlayerController
             m_GPSHud.Update(coords, grid, telemetry, status);
 
         if (m_GPSMarker && m_GPSMarker.IsActive())
-            m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId);
+            m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar);
 
         if (m_GPSMiniMap)
-            m_GPSMiniMap.Update(pos, yaw);
+            m_GPSMiniMap.Update(pos, yaw, m_GPSRadar);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -293,7 +300,7 @@ modded class SCR_PlayerController
         float lat;
         float lon;
         m_GPSGeo.WorldToLatLon(pos, lat, lon);
-        m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId);
+        m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -345,6 +352,8 @@ modded class SCR_PlayerController
             m_GPSMiniMap.Destroy();
             m_GPSMiniMap = null;
         }
+
+        m_GPSRadar = null;
 
         if (m_GPSHud)
         {

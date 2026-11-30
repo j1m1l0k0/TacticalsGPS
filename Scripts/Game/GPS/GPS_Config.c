@@ -90,4 +90,16 @@ class GPS_Config
 
     // Tamanho da seta do jogador no centro do minimapa.
     static const float MINIMAP_ARROW_SCALE = 1.0;
+
+    //------------------------------------------------------------------------------------------------
+    // INIMIGOS NPC (pontos vermelhos no mapa e no minimapa)
+    //------------------------------------------------------------------------------------------------
+    // Raio de detecção em metros e intervalo entre varreduras da lista.
+    static const float ENEMY_SCAN_RANGE = 350.0;
+    static const float ENEMY_SCAN_INTERVAL = 0.5;
+    static const int MAX_ENEMIES = 32;
+
+    // Raio dos pontos em pixels (minimapa / mapa fullscreen).
+    static const float ENEMY_DOT_RADIUS = 4.0;
+    static const float ENEMY_DOT_RADIUS_MAP = 5.0;
 }

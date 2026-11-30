@@ -321,3 +321,31 @@ Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
 Validação: compile com 0 erros e abertura confirmada em runtime com o config
 `{32913D3C51D7736C}Configs/Map/MapFullscreenCoop.conf` (`OnMapOpenComplete`
 disparado). A conferência visual final ainda depende de uma sessão de jogo real.
+
+---
+
+## NPCs inimigos (pontos vermelhos)
+
+Além dos outros jogadores (ciano, ligados pela tecla **O**), o mod detecta
+soldados NPC hostis e desenha **pontos vermelhos** no minimapa e no mapa
+fullscreen. Não é preciso apertar nada: os inimigos aparecem automaticamente.
+
+Funcionamento:
+
+- `GPS_EnemyRadar.c` usa `TagSystem.GetTagsInRange(..., ETagCategory.NameTag)`
+  — o mesmo mecanismo dos nametags do vanilla, uma consulta por esfera barata.
+- O filtro compara `SCR_ChimeraCharacter.GetFaction()` com
+  `SCR_PlayerController.GetLocalControlledEntityFaction()` via
+  `Faction.IsFactionEnemy()`; mortos (`GetLifeState() != ALIVE`) são ignorados.
+- A lista de entidades é renovada a cada `ENEMY_SCAN_INTERVAL` (0.5 s) e as
+  posições são relidas no tick normal de 10 Hz, sem loop por frame.
+- Pool fixo de `PolygonDrawCommand` (sem criar/destruir comandos a cada tick).
+- No minimapa os pontos são projetados em relação ao jogador, que fica no
+  centro; pontos fora da moldura não são desenhados.
+
+Ajustes em `GPS_Config.c`: `ENEMY_SCAN_RANGE` (350 m), `ENEMY_SCAN_INTERVAL`,
+`MAX_ENEMIES` (32), `ENEMY_DOT_RADIUS` e `ENEMY_DOT_RADIUS_MAP`.
+
+Limitação: só aparecem inimigos registrados no `TagSystem` na categoria
+`NameTag` (soldados do vanilla). NPCs de mods que não se registrarem nessa
+categoria não são detectados.

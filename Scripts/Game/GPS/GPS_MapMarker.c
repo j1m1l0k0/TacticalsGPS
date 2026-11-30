@@ -29,6 +29,7 @@ class GPS_MapMarker
     protected bool m_bShowOthers;
     protected ref array<ref PolygonDrawCommand> m_OtherDots;
     protected ref array<ref TextDrawCommand> m_OtherLabels;
+    protected ref array<ref PolygonDrawCommand> m_EnemyDots;
 
     //------------------------------------------------------------------------------------------------
     bool IsActive()
@@ -99,7 +100,8 @@ class GPS_MapMarker
 
         m_Commands = new array<ref CanvasWidgetCommand>();
 
-        // Outros jogadores primeiro; o nosso ponto desenha por cima.
+        // Inimigos por baixo, depois os outros jogadores; o nosso ponto vai por cima.
+        BuildEnemyCommands();
         BuildOtherCommands();
 
         Color outlineColor = new Color(0.05, 0.03, 0.02, 1.0);
@@ -147,6 +149,55 @@ class GPS_MapMarker
             label.m_sText = "";
             m_OtherLabels.Insert(label);
             m_Commands.Insert(label);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pool de pontos vermelhos para NPCs inimigos (sem texto, para nao poluir o mapa).
+    protected void BuildEnemyCommands()
+    {
+        m_EnemyDots = new array<ref PolygonDrawCommand>();
+
+        Color enemyColor = new Color(1.0, 0.12, 0.08, 1.0);
+        for (int i = 0; i < GPS_Config.MAX_ENEMIES; i++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = enemyColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_EnemyDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawEnemies(GPS_EnemyRadar radar)
+    {
+        if (!m_EnemyDots || !m_MapEntity || !radar)
+            return;
+
+        int count = radar.Count();
+        float radius = GPS_Config.ENEMY_DOT_RADIUS_MAP;
+
+        for (int i = 0; i < m_EnemyDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_EnemyDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = radar.Get(i);
+            int sx, sy;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], sx, sy, m_MapEntity.GetCurrentZoom(), true);
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_EnemyDots[i].m_Vertices = verts;
         }
     }
 
@@ -377,7 +428,7 @@ class GPS_MapMarker
 
     //------------------------------------------------------------------------------------------------
     // worldPos: posição do jogador (x, y, z). heading em graus.
-    void Update(vector worldPos, float heading, string info, int localId)
+    void Update(vector worldPos, float heading, string info, int localId, GPS_EnemyRadar radar)
     {
         if (!m_bActive || !m_Item)
             return;
@@ -393,6 +444,8 @@ class GPS_MapMarker
 
         if (m_bShowOthers)
             DrawOthers(localId);
+
+        DrawEnemies(radar);
 
         if (m_Canvas && m_MapEntity)
         {
@@ -422,6 +475,7 @@ class GPS_MapMarker
         m_Lines = null;
         m_OtherDots = null;
         m_OtherLabels = null;
+        m_EnemyDots = null;
         m_MapEntity = null;
 
         m_sLastInfo = "";
