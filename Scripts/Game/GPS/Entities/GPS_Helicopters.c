@@ -1,6 +1,7 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Helicopters.c
 // Helicopteros spawnados pelo jogador e marcados no mapa/minimapa.
+// Alterna entre o UH-1H (EUA) e o Mi-8MT (URSS), dois prefabs oficiais.
 //
 // Spawn local por script puro (Resource.Load + SpawnEntityPrefab), sem GUID.
 // As posicoes sao relidas a cada tick para os marcadores acompanharem o veiculo.
@@ -59,10 +60,6 @@ class GPS_Helicopters
         m_aHelis = new array<IEntity>();
         m_aPositions = new array<vector>();
 
-        Resource heliRes = Resource.Load(GPS_Config.HELI_PREFAB);
-        if (!heliRes || !heliRes.IsValid())
-            return false;
-
         vector origin = player.GetOrigin();
         BaseWorld world = GetGame().GetWorld();
 
@@ -76,6 +73,19 @@ class GPS_Helicopters
             if (world)
                 y = world.GetSurfaceY(x, z) + GPS_Config.HELI_SPAWN_HEIGHT_OFFSET;
 
+            // Alterna entre os dois modelos: par = UH-1H (EUA), impar = Mi-8MT (URSS).
+            ResourceName prefabName = GPS_Config.HELI_PREFAB_US;
+            ResourceName pilotName = GPS_Config.HELI_PILOT_PREFAB_US;
+            if (i % 2 != 0)
+            {
+                prefabName = GPS_Config.HELI_PREFAB_USSR;
+                pilotName = GPS_Config.HELI_PILOT_PREFAB_USSR;
+            }
+
+            Resource heliRes = Resource.Load(prefabName);
+            if (!heliRes || !heliRes.IsValid())
+                continue;
+
             EntitySpawnParams params = new EntitySpawnParams();
             params.TransformMode = ETransformMode.WORLD;
             vector spawnPos = { x, y, z };
@@ -86,7 +96,7 @@ class GPS_Helicopters
                 continue;
 
             // Piloto IA ativo: reserva o assento de piloto e entra no veiculo.
-            GPS_AICrew.PutInVehicle(heli, GPS_Config.HELI_PILOT_PREFAB, EAICompartmentType.Pilot);
+            GPS_AICrew.PutInVehicle(heli, pilotName, EAICompartmentType.Pilot);
 
             m_aHelis.Insert(heli);
         }

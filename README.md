@@ -51,7 +51,7 @@ TacticalGPS/
 |---|---|
 | **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
 | **Numpad1** | Spawna uma equipe de bots aliados que seguem o jogador |
-| **Numpad2** | Spawna helicóptero(s) e marca no mapa/minimapa |
+| **Numpad2** | Spawna um UH-1H (EUA) e um Mi-8MT (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna os 3 tanques configurados com motorista IA e marca no mapa/minimapa |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
@@ -468,22 +468,24 @@ missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 
 ## Helicópteros (Numpad2)
 
-Pressione **Numpad2** para spawnar helicóptero(s) perto do jogador e marcá-los
-no minimapa e no mapa fullscreen.
+Pressione **Numpad2** para spawnar dois helicópteros perto do jogador e marcá-los
+no minimapa e no mapa fullscreen: um **UH-1H Huey (EUA)** e um **Mi-8MT (URSS)**.
+Os nomes dos prefabs seguem a lista oficial da Wiki BIS (*Arma Reforger:Assets*):
+`UH1H.et` e `Mi8MT_unarmed_transport.et`.
 
 - `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
-- Um **piloto IA ativo** entra no assento de piloto (`GPS_AICrew.c` reserva o
-  compartimento e envia a action de embarque).
+- Cada helicóptero recebe um **piloto IA ativo** do modelo correspondente
+  (`Character_US_HeliPilot.et` / `Character_USSR_HeliPilot.et`). O `GPS_AICrew.c`
+  reserva o compartimento e envia a action de embarque.
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
-- Ajustes em `GPS_Config.c`: `HELI_PREFAB`, `HELI_COUNT`, `HELI_SPAWN_RADIUS`,
-  `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB`, `HELI_DOT_RADIUS`,
-  `HELI_DOT_RADIUS_MAP`.
+- Ajustes em `GPS_Config.c`: `HELI_PREFAB_US`, `HELI_PREFAB_USSR`, `HELI_COUNT`,
+  `HELI_SPAWN_RADIUS`, `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB_US`,
+  `HELI_PILOT_PREFAB_USSR`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
 
 Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
-autoritativo multiplayer pode ser rejeitado. O prefab padrão é
-`Prefabs/Vehicles/Helicopters/UH1H/UH1H.et` — ajuste `HELI_PREFAB` se quiser
-outro veículo.
+autoritativo multiplayer pode ser rejeitado. Troque os prefabs em `GPS_Config.c`
+se quiser outras variantes (por exemplo `UH1H_armed.et` ou `Mi8MT_armed.et`).
 
 ---
 

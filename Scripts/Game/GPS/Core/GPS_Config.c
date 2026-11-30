@@ -133,13 +133,18 @@ class GPS_Config
     //------------------------------------------------------------------------------------------------
     // HELICOPTEROS (Numpad2)
     //------------------------------------------------------------------------------------------------
-    static const ResourceName HELI_PREFAB = "Prefabs/Vehicles/Helicopters/UH1H/UH1H.et";
-    static const int HELI_COUNT = 1;
+    // Modelos oficiais (Wiki BIS "Arma Reforger:Assets"):
+    //   UH-1H Transport Helicopter        -> UH1H.et (US)
+    //   Mi-8MT Transport Helicopter       -> Mi8MT_unarmed_transport.et (URSS)
+    static const ResourceName HELI_PREFAB_US = "Prefabs/Vehicles/Helicopters/UH1H/UH1H.et";
+    static const ResourceName HELI_PREFAB_USSR = "Prefabs/Vehicles/Helicopters/Mi8MT/Mi8MT_unarmed_transport.et";
+    static const int HELI_COUNT = 2;
     static const float HELI_SPAWN_RADIUS = 20.0;
     static const float HELI_SPAWN_HEIGHT_OFFSET = 1.0;
 
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
-    static const ResourceName HELI_PILOT_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
+    static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
+    static const ResourceName HELI_PILOT_PREFAB_USSR = "Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_HeliPilot.et";
     static const float HELI_DOT_RADIUS = 5.0;
     static const float HELI_DOT_RADIUS_MAP = 6.0;
 

@@ -15,7 +15,7 @@ por `AddActionListener()` no script.
 |---|---|---|
 | **Numpad0** | Recebe fuzil SVD com mira PSO, magazine cheia e carregadores extras | — |
 | **Numpad1** | Spawna equipe de bots aliados que seguem o jogador | Pontos verdes |
-| **Numpad2** | Spawna helicóptero(s) perto do jogador | Pontos amarelos |
+| **Numpad2** | Spawna um UH-1H (EUA) e um Mi-8MT (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
 | **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
@@ -47,8 +47,9 @@ Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles seguem o jogador e
 aparecem como pontos verdes.
 
 ### Numpad2 — Helicópteros
-Spawna 1 helicóptero a 20 m do jogador, com **piloto IA ativo** no assento de
-piloto. Marcado com ponto amarelo.
+Spawna 2 helicópteros a 20 m do jogador: **UH-1H Huey (EUA)** e **Mi-8MT (URSS)**.
+Cada um com **piloto IA ativo** correspondente no assento de piloto. Marcados
+com pontos amarelos.
 
 ### Numpad3 — Tanques
 Spawna 3 tanques a 18 m do jogador, cada um com **motorista IA "loucao"** que
