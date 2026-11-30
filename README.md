@@ -23,9 +23,12 @@ TacticalGPS/
             ├── GPS_Config.c            # constantes e calibração
             ├── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
             ├── GPS_HUD.c               # HUD procedural (sem .layout)
-            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos
+            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
             ├── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
             ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
+            ├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
+            ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (CTRL+SHIFT+H)
+            ├── GPS_Tanks.c             # spawn e marcação de tanques (CTRL+SHIFT+Y)
             ├── GPS_Gear.c              # entrega da SVD por CTRL+B
             └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
@@ -37,12 +40,15 @@ TacticalGPS/
 | Tecla | Ação |
 |---|---|
 | **CTRL+B** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
+| **CTRL+SHIFT+B** | Spawna uma equipe de bots aliados que seguem o jogador |
+| **CTRL+SHIFT+H** | Spawna helicóptero(s) e marca no mapa/minimapa |
+| **CTRL+SHIFT+Y** | Spawna os 3 tanques configurados e marca no mapa/minimapa |
 | **CTRL+SHIFT+O** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
-| **O** (sozinha) | Não é usada pelo mod — ativa a bússola do vanilla |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
-Os inimigos (pontos vermelhos) não têm atalho: aparecem automaticamente no
-minimapa e no mapa fullscreen.
+Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
+(pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
+automaticamente no minimapa e no mapa fullscreen.
 
 As teclas são lidas com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar
 actions nem editar arquivos de input. Por isso não aparecem no menu de controles.
@@ -215,8 +221,7 @@ nem imageset. Ajuste `MARKER_ICON_RADIUS`, `MARKER_OUTLINE_WIDTH`,
 ao passar o mouse.
 
 Pressione **CTRL+SHIFT+O** para ligar/desligar os **outros jogadores** no mapa:
-pontos ciano com o nome de cada um. A tecla **O** sozinha não é usada porque
-ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
+pontos ciano com o nome de cada um.
 
 **`GPS_Georeference`**
 - `CreateDefault()` — monta a referência lendo o tamanho real do mapa.
@@ -242,9 +247,10 @@ ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
 **`GPS_MapMarker`** — `MapItem` custom (sem entidade):
 - `OnMapOpen()` — `SCR_MapEntity.CreateCustomMapItem()`, `SetBaseType(MDT_CURPOS)`,
   `MapDescriptorProps` (cor, contorno, escala) + `Activate(true)`.
-- `Update(pos, heading, info, localId, radar)` — `SetPos(x, z)`, `SetAngle()`,
+- `Update(pos, heading, info, localId, radar, bots, helis)` — `SetPos(x, z)`, `SetAngle()`,
   `SetInfoText()` só quando o texto muda; desenha também os pontos ciano dos
-  outros jogadores e os pontos vermelhos dos inimigos num `CanvasWidget`.
+  outros jogadores, vermelhos dos inimigos, verdes dos bots e amarelos dos
+  helicópteros num `CanvasWidget`.
 - `SetShowOthers(bool)` — alternado por CTRL+SHIFT+O.
 - `OnMapClose()` — `Recycle()` e limpa referências.
 
@@ -273,7 +279,7 @@ ativa a bússola do jogo (`GadgetWatch` / `MapToolWatch`).
 - `CheckGearKey()` / `CheckOthersKey()` — CTRL+B e CTRL+SHIFT+O via
   `Debug.KeyState()`/`Debug.ClearKey()`, com cooldown.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
-  radar e callbacks.
+  radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
 - `OnGPSMapOpen()` / `OnGPSMapClose()` — assinados via
   `SCR_MapEntity.GetOnMapOpenComplete()` / `GetOnMapClose()`.
@@ -324,7 +330,6 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 - `map` é nome de tipo em EnforceScript; variáveis locais usam `mapEntity`.
 - `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo quando
   usados no minimapa; substituídos por chamadas diretas no `MapWidget`.
-- A tecla **O** sozinha ativa a bússola; o toggle passou para **CTRL+SHIFT+O**.
 
 ---
 
@@ -420,6 +425,64 @@ Ajustes em `GPS_Config.c`: `ENEMY_SCAN_RANGE` (350 m), `ENEMY_SCAN_INTERVAL`,
 Limitação: só aparecem inimigos registrados no `TagSystem` na categoria
 `NameTag` (soldados do vanilla). NPCs de mods que não se registrarem nessa
 categoria não são detectados.
+
+---
+
+## Equipe de bots aliados (CTRL+SHIFT+B)
+
+Pressione **CTRL+SHIFT+B** para spawnar uma pequena equipe de soldados IA da sua
+facção, perto do jogador. Os bots recebem a facção do jogador, entram em um
+grupo de IA e recebem waypoint de seguir (`AIWaypoint_Follow`), para acompanhar
+o jogador durante a missão.
+
+- `GPS_Bots.c` spawna os personagens com `Resource.Load()` + `SpawnEntityPrefab()`.
+- Os bots são adicionados a um `SCR_AIGroup`, ativados com `ActivateAI()` e
+  marcados como `CRITICAL` no orçamento de IA.
+- No minimapa e no mapa fullscreen aparecem como **pontos verdes**.
+- Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`, `BOT_COUNT`,
+  `BOT_SPAWN_RADIUS`, `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
+
+Limitações: spawn **local** (como a entrega da arma), uma vez por sessão; em
+multiplayer autoritativo pode ser rejeitado. O prefab padrão é
+`Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et` — em
+missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
+
+---
+
+## Helicópteros (CTRL+SHIFT+H)
+
+Pressione **CTRL+SHIFT+H** para spawnar helicóptero(s) perto do jogador e marcá-los
+no minimapa e no mapa fullscreen.
+
+- `GPS_Helicopters.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
+- A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
+- No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
+- Ajustes em `GPS_Config.c`: `HELI_PREFAB`, `HELI_COUNT`, `HELI_SPAWN_RADIUS`,
+  `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
+
+Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
+autoritativo multiplayer pode ser rejeitado. O prefab padrão é
+`Prefabs/Vehicles/Helicopters/UH1H/UH1H.et` — ajuste `HELI_PREFAB` se quiser
+outro veículo.
+
+---
+
+## Tanques (CTRL+SHIFT+Y)
+
+Pressione **CTRL+SHIFT+Y** para spawnar os 3 tanques configurados perto do jogador
+e marcá-los no minimapa e no mapa fullscreen.
+
+- `GPS_Tanks.c` spawna com `Resource.Load()` + `SpawnEntityPrefab()`, sem GUID.
+- A posição é relida a cada tick, então o marcador acompanha o tanque se ele se mover.
+- No minimapa e no mapa fullscreen aparecem como **pontos laranja**.
+- Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_COUNT`,
+  `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DOT_RADIUS`,
+  `TANK_DOT_RADIUS_MAP`.
+
+Limitações: spawn **local** (cliente), uma vez por sessão; em servidor
+autoritativo multiplayer pode ser rejeitado. Os prefabs padrão são configuráveis
+em `GPS_Config.c` e devem existir no jogo/mods carregados; se um prefab não
+existir, ele é ignorado no spawn.
 
 ---
 

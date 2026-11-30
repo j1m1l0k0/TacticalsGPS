@@ -37,6 +37,9 @@ class GPS_MiniMap
     protected ref PolygonDrawCommand m_ArrowOutline;
     protected ref array<ref LineDrawCommand> m_BorderLines;
     protected ref array<ref PolygonDrawCommand> m_EnemyDots;
+    protected ref array<ref PolygonDrawCommand> m_BotDots;
+    protected ref array<ref PolygonDrawCommand> m_HeliDots;
+    protected ref array<ref PolygonDrawCommand> m_TankDots;
 
     //------------------------------------------------------------------------------------------------
     bool IsOpen()
@@ -248,6 +251,42 @@ class GPS_MiniMap
             m_Commands.Insert(dot);
         }
 
+        // Pontos verdes para a equipe de bots aliados.
+        m_BotDots = new array<ref PolygonDrawCommand>();
+        Color botColor = new Color(0.20, 1.0, 0.35, 1.0);
+        for (int b = 0; b < GPS_Config.BOT_COUNT; b++)
+        {
+            PolygonDrawCommand dotB = new PolygonDrawCommand();
+            dotB.m_iColor = botColor.PackToInt();
+            dotB.m_Vertices = new array<float>();
+            m_BotDots.Insert(dotB);
+            m_Commands.Insert(dotB);
+        }
+
+        // Pontos amarelos para helicopteros spawnados.
+        m_HeliDots = new array<ref PolygonDrawCommand>();
+        Color heliColor = new Color(1.0, 0.85, 0.10, 1.0);
+        for (int h = 0; h < GPS_Config.HELI_COUNT; h++)
+        {
+            PolygonDrawCommand dotH = new PolygonDrawCommand();
+            dotH.m_iColor = heliColor.PackToInt();
+            dotH.m_Vertices = new array<float>();
+            m_HeliDots.Insert(dotH);
+            m_Commands.Insert(dotH);
+        }
+
+        // Pontos laranja-escuro para tanques spawnados.
+        m_TankDots = new array<ref PolygonDrawCommand>();
+        Color tankColor = new Color(1.0, 0.45, 0.05, 1.0);
+        for (int t = 0; t < GPS_Config.TANK_COUNT; t++)
+        {
+            PolygonDrawCommand dotT = new PolygonDrawCommand();
+            dotT.m_iColor = tankColor.PackToInt();
+            dotT.m_Vertices = new array<float>();
+            m_TankDots.Insert(dotT);
+            m_Commands.Insert(dotT);
+        }
+
         m_ArrowOutline = new PolygonDrawCommand();
         m_ArrowOutline.m_iColor = borderColor.PackToInt();
         m_ArrowOutline.m_Vertices = new array<float>();
@@ -272,7 +311,7 @@ class GPS_MiniMap
 
     //------------------------------------------------------------------------------------------------
     // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
-    void Update(vector pos, float heading, GPS_EnemyRadar radar)
+    void Update(vector pos, float heading, GPS_EnemyRadar radar, GPS_Bots bots, GPS_Helicopters helis, GPS_Tanks tanks)
     {
         if (!m_bOpen || !m_bReady || !m_MapEntity || !m_wMap)
             return;
@@ -289,6 +328,9 @@ class GPS_MiniMap
 
         CenterOnPlayer(pos);
         DrawEnemies(radar, pos);
+        DrawBots(bots, pos);
+        DrawHelis(helis, pos);
+        DrawTanks(tanks, pos);
         DrawArrow(heading);
     }
 
@@ -370,6 +412,162 @@ class GPS_MiniMap
                 verts.Insert(sy + radius * Math.Sin(a));
             }
             m_EnemyDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Projeta os bots aliados no minimapa em relacao ao jogador (centro).
+    protected void DrawBots(GPS_Bots bots, vector playerPos)
+    {
+        if (!m_wOverlay || !m_BotDots || !bots)
+            return;
+
+        float w, h;
+        m_wOverlay.GetScreenSize(w, h);
+        float cx = w * 0.5;
+        float cy = h * 0.5;
+
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+            return;
+
+        float radius = GPS_Config.BOT_DOT_RADIUS;
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+        int count = bots.Count();
+
+        for (int i = 0; i < m_BotDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_BotDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = bots.Get(i);
+            float dx = (p[0] - playerPos[0]) * zoom;
+            float dy = -(p[2] - playerPos[2]) * zoom;
+
+            float sx = cx + ws.DPIScale(dx);
+            float sy = cy + ws.DPIScale(dy);
+
+            if (sx < -radius || sy < -radius || sx > w + radius || sy > h + radius)
+            {
+                m_BotDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_BotDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Projeta os helicopteros no minimapa em relacao ao jogador (centro).
+    protected void DrawHelis(GPS_Helicopters helis, vector playerPos)
+    {
+        if (!m_wOverlay || !m_HeliDots || !helis)
+            return;
+
+        float w, h;
+        m_wOverlay.GetScreenSize(w, h);
+        float cx = w * 0.5;
+        float cy = h * 0.5;
+
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+            return;
+
+        float radius = GPS_Config.HELI_DOT_RADIUS;
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+        int count = helis.Count();
+
+        for (int i = 0; i < m_HeliDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_HeliDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = helis.Get(i);
+            float dx = (p[0] - playerPos[0]) * zoom;
+            float dy = -(p[2] - playerPos[2]) * zoom;
+
+            float sx = cx + ws.DPIScale(dx);
+            float sy = cy + ws.DPIScale(dy);
+
+            if (sx < -radius || sy < -radius || sx > w + radius || sy > h + radius)
+            {
+                m_HeliDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_HeliDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Projeta os tanques no minimapa em relacao ao jogador (centro).
+    protected void DrawTanks(GPS_Tanks tanks, vector playerPos)
+    {
+        if (!m_wOverlay || !m_TankDots || !tanks)
+            return;
+
+        float w, h;
+        m_wOverlay.GetScreenSize(w, h);
+        float cx = w * 0.5;
+        float cy = h * 0.5;
+
+        WorkspaceWidget ws = GetGame().GetWorkspace();
+        if (!ws)
+            return;
+
+        float radius = GPS_Config.TANK_DOT_RADIUS;
+        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
+        int count = tanks.Count();
+
+        for (int i = 0; i < m_TankDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_TankDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = tanks.Get(i);
+            float dx = (p[0] - playerPos[0]) * zoom;
+            float dy = -(p[2] - playerPos[2]) * zoom;
+
+            float sx = cx + ws.DPIScale(dx);
+            float sy = cy + ws.DPIScale(dy);
+
+            if (sx < -radius || sy < -radius || sx > w + radius || sy > h + radius)
+            {
+                m_TankDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_TankDots[i].m_Vertices = verts;
         }
     }
 
@@ -467,6 +665,9 @@ class GPS_MiniMap
         m_ArrowOutline = null;
         m_BorderLines = null;
         m_EnemyDots = null;
+        m_BotDots = null;
+        m_HeliDots = null;
+        m_TankDots = null;
         m_bShown = false;
     }
 }

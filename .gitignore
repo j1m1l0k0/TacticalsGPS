@@ -2,6 +2,7 @@
 publish/
 build-src/
 resourceDatabase.rdb
+PublicarLocal.ps1
 
 # Logs e cache local
 logs/

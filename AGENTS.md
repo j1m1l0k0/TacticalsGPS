@@ -6,8 +6,10 @@ Instruções para agentes de código que trabalham neste repositório.
 
 Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
 latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
-Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos e atalhos
-de teclado para equipar uma SVD e alternar os outros jogadores.
+Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
+verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
+tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
+helicópteros, spawnar tanques e alternar os outros jogadores.
 
 Restrições de produto:
 
@@ -24,9 +26,12 @@ Scripts/Game/GPS/
 ├── GPS_Config.c            # constantes e calibração
 ├── GPS_Geo.c               # mundo <-> lat/lon + formatação
 ├── GPS_HUD.c               # HUD procedural
-├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos
+├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
 ├── GPS_MiniMap.c           # minimapa estilo GTA
 ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
+├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
+├── GPS_Helicopters.c       # spawn e marcação de helicópteros (CTRL+SHIFT+H)
+├── GPS_Tanks.c             # spawn e marcação de tanques (CTRL+SHIFT+Y)
 ├── GPS_Gear.c              # CTRL+B (SVD com mira e munição)
 └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
@@ -58,16 +63,14 @@ Scripts/Game/GPS/
    Zoom e pan devem ser aplicados direto no `MapWidget`
    (`SetZoom`, `SetOffsetPx`), e a projeção dos pontos é feita por diferença
    de posição em relação ao jogador.
-2. **Tecla O sozinha ativa a bússola** (`GadgetWatch` / `MapToolWatch`).
-   O toggle dos outros jogadores é **CTRL+SHIFT+O**.
-3. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
+2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
    O controlador reabre o minimapa após o fechamento do menu.
-4. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-5. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
+3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
+4. A entrega de arma por CTRL+B é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
-6. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
+5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
-7. No addon instalado, o `addon.gproj` precisa ficar direto em
+6. No addon instalado, o `addon.gproj` precisa ficar direto em
    `addons/TacticalGPS/` (um nível abaixo não funciona).
 
 ## Build e validação
@@ -111,9 +114,9 @@ os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.
 ## Git
 
 - Remote `origin`: repositório GitHub do projeto.
-- Branches: `main`, `develop` e `map` — devem ficar **sempre no mesmo commit**.
-- Fluxo: commitar na branch ativa (`map`), dar push, fazer
-  `merge --ff-only map` em `develop` e `main`, dar push nelas e voltar para `map`.
+- Branches: `main`, `develop`, `map` e `bots`.
+- `main`, `develop` e `map` devem ficar **sempre no mesmo commit**; `bots` é branch de feature ativa quando houver trabalho em andamento.
+- Fluxo padrão: commitar na branch ativa, dar push, e sincronizar `develop`, `main` e `map` por `merge --ff-only` quando a feature estiver pronta.
 - Mensagens de commit em PT-BR, curtas e descritivas.
 - Nunca versionar `publish/`, `build-src/` ou `resourceDatabase.rdb`.
 

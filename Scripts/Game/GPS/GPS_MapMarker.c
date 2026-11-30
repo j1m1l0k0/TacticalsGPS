@@ -30,6 +30,9 @@ class GPS_MapMarker
     protected ref array<ref PolygonDrawCommand> m_OtherDots;
     protected ref array<ref TextDrawCommand> m_OtherLabels;
     protected ref array<ref PolygonDrawCommand> m_EnemyDots;
+    protected ref array<ref PolygonDrawCommand> m_BotDots;
+    protected ref array<ref PolygonDrawCommand> m_HeliDots;
+    protected ref array<ref PolygonDrawCommand> m_TankDots;
 
     //------------------------------------------------------------------------------------------------
     bool IsActive()
@@ -100,8 +103,12 @@ class GPS_MapMarker
 
         m_Commands = new array<ref CanvasWidgetCommand>();
 
-        // Inimigos por baixo, depois os outros jogadores; o nosso ponto vai por cima.
+        // Inimigos por baixo, depois bots, helicopteros, tanques e outros jogadores;
+        // o nosso ponto vai por cima.
         BuildEnemyCommands();
+        BuildBotCommands();
+        BuildHeliCommands();
+        BuildTankCommands();
         BuildOtherCommands();
 
         Color outlineColor = new Color(0.05, 0.03, 0.02, 1.0);
@@ -198,6 +205,153 @@ class GPS_MapMarker
                 verts.Insert(sy + radius * Math.Sin(a));
             }
             m_EnemyDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pool de pontos verdes para a equipe de bots aliados.
+    protected void BuildBotCommands()
+    {
+        m_BotDots = new array<ref PolygonDrawCommand>();
+
+        Color botColor = new Color(0.20, 1.0, 0.35, 1.0);
+        for (int i = 0; i < GPS_Config.BOT_COUNT; i++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = botColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_BotDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawBots(GPS_Bots bots)
+    {
+        if (!m_BotDots || !m_MapEntity || !bots)
+            return;
+
+        int count = bots.Count();
+        float radius = GPS_Config.BOT_DOT_RADIUS_MAP;
+
+        for (int i = 0; i < m_BotDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_BotDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = bots.Get(i);
+            int sx, sy;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], sx, sy, m_MapEntity.GetCurrentZoom(), true);
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_BotDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pool de pontos amarelos para helicopteros.
+    protected void BuildHeliCommands()
+    {
+        m_HeliDots = new array<ref PolygonDrawCommand>();
+
+        Color heliColor = new Color(1.0, 0.85, 0.10, 1.0);
+        for (int i = 0; i < GPS_Config.HELI_COUNT; i++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = heliColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_HeliDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawHelis(GPS_Helicopters helis)
+    {
+        if (!m_HeliDots || !m_MapEntity || !helis)
+            return;
+
+        int count = helis.Count();
+        float radius = GPS_Config.HELI_DOT_RADIUS_MAP;
+
+        for (int i = 0; i < m_HeliDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_HeliDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = helis.Get(i);
+            int sx, sy;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], sx, sy, m_MapEntity.GetCurrentZoom(), true);
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_HeliDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pool de pontos laranja para tanques.
+    protected void BuildTankCommands()
+    {
+        m_TankDots = new array<ref PolygonDrawCommand>();
+
+        Color tankColor = new Color(1.0, 0.45, 0.05, 1.0);
+        for (int i = 0; i < GPS_Config.TANK_COUNT; i++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = tankColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_TankDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawTanks(GPS_Tanks tanks)
+    {
+        if (!m_TankDots || !m_MapEntity || !tanks)
+            return;
+
+        int count = tanks.Count();
+        float radius = GPS_Config.TANK_DOT_RADIUS_MAP;
+
+        for (int i = 0; i < m_TankDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_TankDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = tanks.Get(i);
+            int sx, sy;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], sx, sy, m_MapEntity.GetCurrentZoom(), true);
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_TankDots[i].m_Vertices = verts;
         }
     }
 
@@ -428,7 +582,7 @@ class GPS_MapMarker
 
     //------------------------------------------------------------------------------------------------
     // worldPos: posição do jogador (x, y, z). heading em graus.
-    void Update(vector worldPos, float heading, string info, int localId, GPS_EnemyRadar radar)
+    void Update(vector worldPos, float heading, string info, int localId, GPS_EnemyRadar radar, GPS_Bots bots, GPS_Helicopters helis, GPS_Tanks tanks)
     {
         if (!m_bActive || !m_Item)
             return;
@@ -446,6 +600,9 @@ class GPS_MapMarker
             DrawOthers(localId);
 
         DrawEnemies(radar);
+        DrawBots(bots);
+        DrawHelis(helis);
+        DrawTanks(tanks);
 
         if (m_Canvas && m_MapEntity)
         {
@@ -476,6 +633,7 @@ class GPS_MapMarker
         m_OtherDots = null;
         m_OtherLabels = null;
         m_EnemyDots = null;
+        m_BotDots = null;
         m_MapEntity = null;
 
         m_sLastInfo = "";
