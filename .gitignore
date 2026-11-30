@@ -1,0 +1,8 @@
+# Saidas geradas pelo Workbench / PublicarLocal.ps1
+publish/
+resourceDatabase.rdb
+
+# Logs e cache local
+logs/
+*.log
+*.tmp

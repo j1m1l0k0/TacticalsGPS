@@ -1,0 +1,77 @@
+//------------------------------------------------------------------------------------------------
+// GPS_Config.c
+// Parâmetros centrais do GPS tático.
+//
+// IMPORTANTE: os valores de latitude/longitude abaixo são um EXEMPLO.
+// Arma Reforger usa ilhas fictícias (Everon / Arland), portanto NÃO existe
+// uma latitude/longitude "real" oficial. Calibre os quatro cantos para o
+// seu terreno (ou para a região do mundo real que ele representa).
+//------------------------------------------------------------------------------------------------
+
+class GPS_Config
+{
+    // Frequência de atualização em segundos. 0.1 = 10 Hz.
+    // Evita trabalho a cada frame: um GPS não precisa de 60 Hz.
+    static const float UPDATE_INTERVAL = 0.1;
+
+    //------------------------------------------------------------------------------------------------
+    // GEORREFERENCIAMENTO (CALIBRE AQUI)
+    //------------------------------------------------------------------------------------------------
+    // Cantos opostos do terreno, em graus decimais.
+    // LAT_SOUTH / LON_WEST  -> canto (x = 0, z = 0)
+    // LAT_NORTH / LON_EAST  -> canto oposto (x = sizeX, z = sizeZ)
+    static const float LAT_SOUTH = 49.60000;
+    static const float LAT_NORTH = 49.82000;
+    static const float LON_WEST  = -6.40000;
+    static const float LON_EAST  = -6.00000;
+
+    // Em Reforger o eixo Z normalmente cresce para o SUL.
+    // Mude para true se, no seu terreno, Z crescente = NORTE.
+    static const bool Z_GROWS_NORTH = false;
+
+    // Usado somente enquanto SCR_MapEntity ainda não estiver disponível.
+    static const float FALLBACK_SIZE_X = 20480;
+    static const float FALLBACK_SIZE_Z = 20480;
+
+    //------------------------------------------------------------------------------------------------
+    // RUMO
+    //------------------------------------------------------------------------------------------------
+    // Correção aplicada ao yaw do jogador antes de exibir o rumo.
+    // 0 = usa o yaw cru. Se o rumo aparecer invertido no seu terreno,
+    // experimente 180 (ou +/-90 se o mapa estiver rotacionado).
+    static const float HEADING_OFFSET = 0;
+
+    //------------------------------------------------------------------------------------------------
+    // MARCADOR NO MAPA
+    //------------------------------------------------------------------------------------------------
+    // Quad opcional do imageset do mapa. Deixe "" para usar o ícone padrão
+    // do tipo MDT_CURPOS (configurado pelo vanilla). Se quiser outro desenho,
+    // coloque aqui o nome de um quad do imageset do mapa.
+    static string MARKER_IMAGE_DEF = "";
+
+    // Escala do ícone no mapa (size, minScale, maxScale).
+    // O vanilla calcula: size = pixels / 128 (imageset de 128 px).
+    // 32 px => 0.25, com min 0.75x e max 1.5x => 0.1875 / 0.375.
+    // Passar 32 direto deixa o ícone 128x maior (quadrado gigante).
+    static const float MARKER_ICON_SIZE = 0.25;
+    static const float MARKER_ICON_MIN_SCALE = 0.1875;
+    static const float MARKER_ICON_MAX_SCALE = 0.375;
+
+    // Esconde o rótulo "JOGADOR" em cima do ícone (o texto continua no info).
+    static const bool MARKER_SHOW_TEXT = false;
+
+    // Ponto laranja com soldado escuro por cima (sem texture / imageset).
+    static const float MARKER_ICON_RADIUS = 12.0;     // raio do ponto, px
+    static const float MARKER_OUTLINE_WIDTH = 2.0;   // contorno escuro, px
+    static const float MARKER_LINE_WIDTH = 1.4;      // espessura do soldado, px
+    static const float MARKER_SOLDIER_SCALE = 0.75;  // tamanho do soldado dentro do ponto
+
+    // Cor do ponto (RGB em 0..1). Laranja = 1.0, 0.45, 0.05.
+    static const float MARKER_DOT_R = 1.0;
+    static const float MARKER_DOT_G = 0.45;
+    static const float MARKER_DOT_B = 0.05;
+
+    // Outros jogadores: tecla O (action GadgetWatch) liga/desliga.
+    // CTRL+O é EditorSessionLoad (editor) e não existe como controle de jogo.
+    static const int MAX_OTHER_PLAYERS = 32;
+}
