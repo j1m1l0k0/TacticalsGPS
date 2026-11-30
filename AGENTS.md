@@ -114,11 +114,11 @@ os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.
 ## Git
 
 - Remote `origin`: repositório GitHub do projeto.
-- Branches: `main`, `develop`, `map` e `bots`.
-- `main`, `develop` e `map` devem ficar **sempre no mesmo commit**; `bots` é branch de feature ativa quando houver trabalho em andamento.
-- Fluxo padrão: commitar na branch ativa, dar push, e sincronizar `develop`, `main` e `map` por `merge --ff-only` quando a feature estiver pronta.
+- Única branch: `map` — commits e pushes são feitos nela.
 - Mensagens de commit em PT-BR, curtas e descritivas.
 - Nunca versionar `publish/`, `build-src/` ou `resourceDatabase.rdb`.
+- `PublicarLocal.ps1` fica **apenas local**: está no `.gitignore` e não deve ser
+  removido do computador (o script continua disponível para empacotar o mod).
 
 ## Antes de responder
 
