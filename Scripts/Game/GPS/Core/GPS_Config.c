@@ -27,6 +27,7 @@ class GPS_Config
     static const string ACTION_OTHERS = "GPS_Others";
     static const string ACTION_INFINITE_AMMO = "GPS_InfiniteAmmo";
     static const string ACTION_MINIMAP = "GPS_MiniMap";
+    static const string ACTION_DANCE = "GPS_Dance";
 
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
@@ -204,4 +205,13 @@ class GPS_Config
     static const ResourceName SNIPER_PREFAB = "Prefabs/Weapons/Rifles/SVD/Rifle_SVD_PSO.et";
     static const ResourceName SNIPER_MAG_PREFAB = "Prefabs/Weapons/Magazines/Magazine_762x54_SVD_10rnd_Sniper.et";
     static const int SNIPER_MAG_COUNT = 4;
+
+    //------------------------------------------------------------------------------------------------
+    // DANCA DOS SOLDADOS IA (Numpad9)
+    //------------------------------------------------------------------------------------------------
+    // A danca roda no servidor a 10 Hz (mesmo intervalo do GPS). O raio e o
+    // limite evitam animar centenas de agentes distantes na campanha.
+    static const int DANCE_TICK_MS = 100;
+    static const float DANCE_RADIUS = 500.0;
+    static const int DANCE_MAX_DANCERS = 64;
 }

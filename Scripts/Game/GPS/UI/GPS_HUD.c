@@ -21,6 +21,9 @@ class GPS_HUD
     protected string m_sLastTelemetry;
     protected string m_sLastStatus;
 
+    protected bool m_bInfiniteAmmo;
+    protected bool m_bDance;
+
     //------------------------------------------------------------------------------------------------
     bool IsCreated()
     {
@@ -124,13 +127,43 @@ class GPS_HUD
     // Indicador da munição infinita (Numpad7) no título do HUD.
     void SetInfiniteAmmo(bool enabled)
     {
+        m_bInfiniteAmmo = enabled;
+        RefreshTitle();
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Indicador da dança dos soldados IA (Numpad9) no título do HUD.
+    void SetDance(bool enabled)
+    {
+        m_bDance = enabled;
+        RefreshTitle();
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void RefreshTitle()
+    {
         if (!m_wTitle)
             return;
 
-        if (enabled)
+        if (m_bInfiniteAmmo && m_bDance)
+        {
+            m_wTitle.SetText("GPS TATICO  //  MUN INF + DANCA");
+            return;
+        }
+
+        if (m_bInfiniteAmmo)
+        {
             m_wTitle.SetText("GPS TATICO  //  MUN INFINITA");
-        else
-            m_wTitle.SetText("GPS TATICO  //  FIX 3D");
+            return;
+        }
+
+        if (m_bDance)
+        {
+            m_wTitle.SetText("GPS TATICO  //  DANCA AI");
+            return;
+        }
+
+        m_wTitle.SetText("GPS TATICO  //  FIX 3D");
     }
 
     //------------------------------------------------------------------------------------------------
@@ -152,5 +185,7 @@ class GPS_HUD
         m_sLastGrid = "";
         m_sLastTelemetry = "";
         m_sLastStatus = "";
+        m_bInfiniteAmmo = false;
+        m_bDance = false;
     }
 }

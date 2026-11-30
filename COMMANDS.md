@@ -5,7 +5,7 @@ InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
-> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7` e `Numpad8`. Isso evita conflito com
+> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
 
@@ -20,6 +20,7 @@ por `AddActionListener()` no script.
 | **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
 | **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) | — |
+| **Numpad9** | Liga/desliga a dança lenta dos soldados IA | — |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
 
 Os comandos têm cooldown de 0,5 s e exigem uma entidade controlada, nenhum menu
@@ -97,6 +98,20 @@ O bloqueio antigo em campanha foi removido porque o zoom que derrubava o jogo
 era `SCR_MapEntity.SetZoom()`/`ZoomChange()`. O mod usa somente
 `MapWidget.SetZoom()`, que é seguro. A primeira abertura ainda espera 3 s e
 nenhum menu pode estar aberto.
+
+### Numpad9 — Dança lenta dos soldados IA
+Todos os soldados IA dentro de `DANCE_RADIUS` (500 m) param e dançam em
+**câmera lenta**. A IA e o dano deles ficam desligados enquanto a dança está
+ligada; ao apertar Numpad9 de novo, voltam ao comportamento normal.
+
+A coreografia é procedural (sem `.anm`/`.fbx`): movimento lento, balanço
+senoidal do corpo, giros suaves, emotes de torcida e, raramente, um ragdoll
+com empurrões pequenos. Cada soldado recebe ritmo, fase e estilo próprios.
+Os compassos duram de 2,0 s a 2,4 s (`GPS_Dance.c`), bem mais devagar que a
+versão anterior. Soldados que chegam depois entram na dança automaticamente.
+
+> A dança roda no **servidor** porque a IA é server-authoritative. O cliente
+> só pede o toggle por RPC e recebe o estado para o HUD (`DANCA AI`).
 
 ### M — Mapa fullscreen
 Tecla vanilla do jogo. Ao abrir o mapa, o minimapa é fechado e reaberto

@@ -10,8 +10,9 @@ Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
 verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
 tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
 helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
-infinita (jogador, helicópteros e tanques) pelo Numpad7 e ligar/desligar o
-minimapa pelo Numpad8 (também em campanha).
+infinita (jogador, helicópteros e tanques) pelo Numpad7, ligar/desligar o
+minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança lenta dos
+soldados IA pelo Numpad9.
 
 Restrições de produto:
 
@@ -27,7 +28,7 @@ Restrições de produto:
 
 ```
 Configs/System/
-├── chimeraInputCommon.conf      # actions Numpad0..4, Numpad7 e Numpad8 (override pelo GUID vanilla)
+├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7..9 (override pelo GUID vanilla)
 └── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
@@ -45,7 +46,8 @@ Scripts/Game/GPS/
 │   ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
 │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
 │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
-│   └── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+│   ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
+│   └── GPS_Dance.c             # dança lenta dos soldados IA (Numpad9)
 └── Gear/
     └── GPS_Gear.c              # Numpad0 (SVD com mira e munição)
 ```
@@ -147,7 +149,8 @@ Ao testar, verificar:
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
 - Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
-  Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo).
+  Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo);
+  Numpad9 liga/desliga a dança lenta (título muda para `DANCA AI`).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
 os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.

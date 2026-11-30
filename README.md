@@ -20,7 +20,7 @@ TacticalGPS/
 ├── COMMANDS.md
 ├── Configs/
 │   └── System/
-│       ├── chimeraInputCommon.conf      # actions Numpad0..4, Numpad7 e Numpad8
+│       ├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7..9
 │       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
@@ -39,7 +39,8 @@ TacticalGPS/
             │   ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
             │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
             │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
-            │   └── GPS_Tanks.c             # spawn e marcação de blindados (Numpad3)
+            │   ├── GPS_Tanks.c             # spawn e marcação de blindados (Numpad3)
+            │   └── GPS_Dance.c             # dança lenta dos soldados IA (Numpad9)
             └── Gear/
                 └── GPS_Gear.c              # entrega da SVD por Numpad0
 ```
@@ -57,14 +58,20 @@ TacticalGPS/
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) |
+| **Numpad9** | Liga/desliga a dança lenta dos soldados IA no raio do jogador |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
 (pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
 automaticamente no minimapa e no mapa fullscreen.
 
+A dança de Numpad9 é **em câmera lenta**: os soldados param, balançam o corpo,
+fazem giros suaves e às vezes caem em um ragdoll tranquilo. Cada um tem ritmo,
+fase e estilo próprios. Apertar Numpad9 de novo devolve todos ao comportamento
+normal.
+
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
-`Numpad0` a `Numpad4`, `Numpad7` e `Numpad8`. As teclas são lidas como **actions do InputManager**,
+`Numpad0` a `Numpad4` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,
 definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
 `CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
 `Debug.KeyState()` não reporta teclas no executável retail do jogo.

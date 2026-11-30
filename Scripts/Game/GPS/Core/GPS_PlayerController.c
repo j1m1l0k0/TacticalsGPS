@@ -30,6 +30,7 @@ modded class SCR_PlayerController
     protected bool m_bShowOthers;
     protected bool m_bMiniMapEnabled;
     protected bool m_bInfiniteAmmo;
+    protected bool m_bDanceActive;
     protected float m_fCommandCooldown;
     protected float m_fMiniMapReopen;
     protected float m_fMiniMapDelay;
@@ -138,7 +139,8 @@ modded class SCR_PlayerController
     //   Numpad0 = SVD, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores,
     //   Numpad7 = munição infinita (jogador, helicópteros e tanques),
-    //   Numpad8 = liga/desliga o minimapa (inclusive em campanha).
+    //   Numpad8 = liga/desliga o minimapa (inclusive em campanha),
+    //   Numpad9 = liga/desliga a dança dos soldados IA.
     // Debug.KeyState() nao e alimentado no executavel retail, entao as teclas
     // sao lidas como actions do InputManager (config de input do addon).
     protected void RegisterCommands()
@@ -154,6 +156,7 @@ modded class SCR_PlayerController
         im.AddActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -170,6 +173,7 @@ modded class SCR_PlayerController
         im.RemoveActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -220,6 +224,10 @@ modded class SCR_PlayerController
             m_bMiniMapEnabled = !m_bMiniMapEnabled;
             if (m_GPSMiniMap)
                 m_GPSMiniMap.SetVisible(m_bMiniMapEnabled && !GetGame().GetMenuManager().IsAnyMenuOpen());
+        }
+        else if (actionName == GPS_Config.ACTION_DANCE)
+        {
+            RequestDanceToggle();
         }
     }
 
@@ -278,6 +286,12 @@ modded class SCR_PlayerController
     void RequestInfiniteAmmoToggle()
     {
         Rpc(RPC_GPS_ToggleInfiniteAmmo);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestDanceToggle()
+    {
+        Rpc(RPC_GPS_ToggleDance);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -425,6 +439,26 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_ToggleDance()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        bool enabled = GPS_Dance.ToggleForPlayer(GetPlayerId());
+        Rpc(RPC_GPS_DanceState, enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_DanceState(bool enabled)
+    {
+        m_bDanceActive = enabled;
+        if (m_GPSHud)
+            m_GPSHud.SetDance(enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Detecta o embarque/desembarque do jogador e manda o grupo entrar no
     // mesmo veiculo (ou voltar a seguir a pe). Roda no cliente; a ordem e
     // executada no servidor via RPC.
@@ -504,6 +538,7 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bShowOthers = false;
         m_bInfiniteAmmo = false;
+        m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
@@ -734,6 +769,7 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_bMiniMapEnabled = false;
         m_bInfiniteAmmo = false;
+        m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 3.0;
