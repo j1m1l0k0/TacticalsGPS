@@ -13,14 +13,14 @@ por `AddActionListener()` no script.
 
 | Tecla | Ação | Efeito no mapa |
 |---|---|---|
-| **Numpad0** | Recebe fuzil SVD com mira PSO, magazine cheia e carregadores extras | — |
+| **Numpad0** | Recebe Barrett M82 com mira Nightforce, magazine cheia e carregadores extras | — |
 | **Numpad1** | Spawna equipe de bots aliados que seguem o jogador | Pontos verdes |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
 | **Numpad4** | Liga/desliga os outros jogadores | Pontos ciano |
 | **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) | — |
-| **Numpad9** | Liga/desliga a dança lenta dos soldados IA | — |
+| **Numpad9** | Liga/desliga a dança dos soldados IA | — |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
 
 Os comandos têm cooldown de 0,5 s e exigem uma entidade controlada, nenhum menu
@@ -41,9 +41,13 @@ Estes aparecem sozinhos no minimapa e no mapa fullscreen, sem tecla de toggle:
 ## Detalhes dos atalhos
 
 ### Numpad0 — Arma e munição
-Entrega local de uma SVD com mira PSO, magazine de 10 tiros (7,62x54 mm) e
-carregadores extras. A entrega é local: servidores autoritários podem rejeitar
-a inserção no inventário (para multiplayer, mover para RPC no servidor).
+Entrega local do **Barrett M82** do workshop `5AC2954C784671B3`, com a
+mira **Nightforce ATACR 7-35x56mm** (`669298777844A0C2`) acoplada no slot de
+óptica, magazine padrão de 10 tiros (12,7x99 mm M2) e carregadores extras.
+Os mods do Barrett e do Nightforce (com suas dependências) precisam estar
+carregados na partida. A entrega é local: servidores
+autoritários podem rejeitar a inserção no inventário (para multiplayer, mover
+para RPC no servidor).
 
 ### Numpad1 — Equipe de bots
 Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles entram no grupo do
@@ -99,16 +103,19 @@ era `SCR_MapEntity.SetZoom()`/`ZoomChange()`. O mod usa somente
 `MapWidget.SetZoom()`, que é seguro. A primeira abertura ainda espera 3 s e
 nenhum menu pode estar aberto.
 
-### Numpad9 — Dança lenta dos soldados IA
+### Numpad9 — Dança dos soldados IA
 Todos os soldados IA dentro de `DANCE_RADIUS` (500 m) param e dançam em
 **câmera lenta**. A IA e o dano deles ficam desligados enquanto a dança está
 ligada; ao apertar Numpad9 de novo, voltam ao comportamento normal.
 
-A coreografia é procedural (sem `.anm`/`.fbx`): movimento lento, balanço
-senoidal do corpo, giros suaves, emotes de torcida e, raramente, um ragdoll
-com empurrões pequenos. Cada soldado recebe ritmo, fase e estilo próprios.
-Os compassos duram de 2,0 s a 2,4 s (`GPS_Dance.c`), bem mais devagar que a
-versão anterior. Soldados que chegam depois entram na dança automaticamente.
+A coreografia é procedural (sem `.anm`/`.fbx`) e usa apenas estados controláveis
+do `CharacterController`: deslocamento e giro visíveis, balanço senoidal do
+corpo, agachamento/levantamento alternado, pulos esporádicos, gestos do próprio
+jogo e emotes de torcida. Cada soldado recebe ritmo, fase e estilo próprios.
+Os compassos duram de 1,1 s a 1,4 s (`GPS_Dance.c`): dá para ver a dança sem
+parecer espasmo. **Não há ragdoll**: a versão anterior deixava os soldados
+inconscientes/sentados no chão. Soldados que chegam depois entram na dança
+automaticamente.
 
 > A dança roda no **servidor** porque a IA é server-authoritative. O cliente
 > só pede o toggle por RPC e recebe o estado para o HUD (`DANCA AI`).

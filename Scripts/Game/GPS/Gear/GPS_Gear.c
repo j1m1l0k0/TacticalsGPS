@@ -1,7 +1,9 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Gear.c
-// Entrega local de equipamento (Numpad0): fuzil SVD com mira PSO, equipado na
-// mão, com a magazine cheia e carregadores extras também cheios.
+// Entrega local de equipamento (Numpad0): fuzil Barrett M82 (mod workshop
+// 5AC2954C784671B3) com mira Nightforce ATACR 7-35x56mm (workshop
+// 669298777844A0C2) acoplada, equipado na mão, com a magazine cheia e
+// carregadores extras também cheios.
 //
 // Tudo usa APIs públicas do vanilla: Resource.Load + SpawnEntityPrefab e
 // InventoryStorageManagerComponent. Nenhum GUID é exigido no código: os prefabs
@@ -82,9 +84,10 @@ class GPS_Gear
 
         FillWeaponAmmo(weapon);
         GiveMagazines(inv, player);
+        GiveOptic(inv, weapon, player);
 
         controller.TryEquipRightHandItem(weapon, EEquipItemType.EEquipTypeWeapon, true);
-        Print("GPS GEAR: SVD PSO entregue com muncao cheia");
+        Print("GPS GEAR: Barrett M82 entregue com muncao cheia");
         return true;
     }
 
@@ -129,5 +132,52 @@ class GPS_Gear
 
             inv.TryInsertItem(mag, EStoragePurpose.PURPOSE_DEPOSIT);
         }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Acopla a mira Nightforce no slot de optica da Barrett. Se o slot estiver
+    // ocupado ou o mod nao estiver carregado, a mira vai para o deposito.
+    protected static void GiveOptic(InventoryStorageManagerComponent inv, IEntity weapon, IEntity player)
+    {
+        Resource res = Resource.Load(GPS_Config.SNIPER_OPTIC_PREFAB);
+        if (!res || !res.IsValid())
+        {
+            Print("GPS GEAR: mira Nightforce indisponivel (mod nao carregado?)");
+            return;
+        }
+
+        EntitySpawnParams params = EntitySpawnParams();
+        params.TransformMode = ETransformMode.WORLD;
+        params.Transform[3] = player.GetOrigin();
+
+        IEntity optic = GetGame().SpawnEntityPrefab(res, GetGame().GetWorld(), params);
+        if (!optic)
+            return;
+
+        SCR_WeaponAttachmentsStorageComponent storage = SCR_WeaponAttachmentsStorageComponent.Cast(weapon.FindComponent(SCR_WeaponAttachmentsStorageComponent));
+        if (storage)
+        {
+            for (int i = 0; i < storage.GetSlotsCount(); i++)
+            {
+                InventoryStorageSlot slot = storage.GetSlot(i);
+                if (!slot || slot.IsLocked())
+                    continue;
+
+                // So o slot de optica aceita a mira. Os outros (lanterna,
+                // bipod, etc.) aceitam qualquer item no CanStoreItem generico.
+                AttachmentSlotComponent attachmentSlot = AttachmentSlotComponent.Cast(slot.GetParentContainer());
+                if (!attachmentSlot || !attachmentSlot.CanSetAttachment(optic))
+                    continue;
+
+                if (inv.TryInsertItemInStorage(optic, storage, i))
+                {
+                    Print("GPS GEAR: mira Nightforce acoplada na Barrett");
+                    return;
+                }
+            }
+        }
+
+        // Nao ha slot livre: deixa a mira no inventario para o jogador acoplar.
+        inv.TryInsertItem(optic, EStoragePurpose.PURPOSE_DEPOSIT);
     }
 }

@@ -8,10 +8,10 @@ Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
 latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
 Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
 verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
-tanques e atalhos de teclado para equipar uma SVD, spawnar bots, spawnar
+tanques e atalhos de teclado para equipar uma Barrett M82 com mira Nightforce, spawnar bots, spawnar
 helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
 infinita (jogador, helicópteros e tanques) pelo Numpad7, ligar/desligar o
-minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança lenta dos
+minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança dos
 soldados IA pelo Numpad9.
 
 Restrições de produto:
@@ -47,9 +47,9 @@ Scripts/Game/GPS/
 │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
 │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
 │   ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
-│   └── GPS_Dance.c             # dança lenta dos soldados IA (Numpad9)
+│   └── GPS_Dance.c             # dança dos soldados IA (Numpad9)
 └── Gear/
-    └── GPS_Gear.c              # Numpad0 (SVD com mira e munição)
+    └── GPS_Gear.c              # Numpad0 (Barrett M82 com munição)
 ```
 
 `afsd-scripts/` contém uma cópia dos fontes de referência da API do jogo.
@@ -86,8 +86,9 @@ Scripts/Game/GPS/
    Em campanha o minimapa também pode ficar ligado (`MINIMAP_CAMPAIGN_DEFAULT_ON`)
    porque o singleton também pertence ao mapa estratégico. O bloqueio total foi
    removido depois que o zoom perigoso foi trocado por `MapWidget.SetZoom()`; ainda assim
-   mantenha o atraso de 3 s antes da primeira abertura e leia `Size()`/
-   `Offset()` só uma vez — abrir durante a carga derrubava o jogo com AV em
+   mantenha o atraso de 8 s antes da primeira abertura, exija
+   `SCR_MapEntity.GetMapSizeX/Y() > 0` e leia `Size()`/`Offset()` só uma vez —
+   abrir durante a carga (pior com mods adicionais) derrubava o jogo com AV em
    `0x20`.
 4. A entrega de arma por Numpad0 é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
@@ -113,6 +114,9 @@ Scripts/Game/GPS/
    Munição infinita tem que ser recarregada no servidor via RPC; foguetes
    precisam de uma entidade nova por cano (`SpawnEntityPrefab` + `ReloadBarrel`),
    não de `SetAmmoCount`.
+11. A dança (Numpad9) **nunca usa ragdoll**: `RefreshRagdoll(0.0)` não garante
+   que o soldado acorde, e ele termina sentado no chão. Use somente estados do
+   `CharacterController` e chame `SetUnconscious(false)` ao iniciar/parar.
 
 ## Build e validação
 
@@ -150,7 +154,7 @@ Ao testar, verificar:
 - Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
   Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo);
-  Numpad9 liga/desliga a dança lenta (título muda para `DANCA AI`).
+  Numpad9 liga/desliga a dança (título muda para `DANCA AI`).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
 os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.

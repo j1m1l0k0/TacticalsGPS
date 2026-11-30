@@ -1,27 +1,19 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Dance.c
-// Numpad9: soldados IA comecam a dancar em estilos aleatorios.
+// Numpad9: soldados IA proximos dançam em estilos variados.
 //
-// O vanilla nao tem clipes de danca. A coreografia e feita com a engine e com
-// a fisica do jogo:
-//   - CharacterController (SetMovement, SetHeadingAngle, SetJump,
-//     SetStanceChange, SetDynamicStance, SetWantedLeaning);
-//   - emotes de loitering (CHEERING, BOOING, SIGN_HOLDING) para os estilos
-//     de "torcida";
-//   - ragdoll + PhysicsRagdoll com impulsos pequenos para um "breakdance"
-//     lento no chao.
+// Versao robusta: SEM ragdoll. O ragdoll deixava o personagem inconsciente e
+// "sentado" no chao quando a animacao de levanta-lo nao terminava. A coreografia
+// usa apenas estados controlaveis do CharacterController:
+//   - SetMovement / SetHeadingAngle (deslocamento e giro visiveis);
+//   - SetDynamicStance / SetWantedLeaning (balanco do corpo);
+//   - SetStanceChange / SetJump (passos e pulos esporadicos);
+//   - TryStartCharacterGesture (gestos do proprio jogo);
+//   - emotes de loitering (CHEERING, BOOING, SIGN_HOLDING).
 //
-// A danca roda em CAMERA LENTA: movimento, giros e compassos usam valores
-// baixos de proposito. Nada de giros de 360 graus por segundo, pulos em todo
-// compasso ou ragdoll arremessado para o ar.
-//
-// Tudo roda no SERVIDOR: a IA e server-authoritative, entao o cliente apenas
-// pede o toggle por RPC. A IA de cada soldado e desativada enquanto ele danca
-// e reativada ao desligar. O dano e desativado durante a danca para que os
-// tombos do ragdoll nao matem os dançarinos.
-//
-// O tick usa CallLater a 10 Hz (GPS_Config.DANCE_TICK_MS), sem trabalho por
-// frame. A lista e refeita a cada 5 s para incluir IA que apareca depois.
+// Tudo roda no SERVIDOR (a IA e server-authoritative). O cliente apenas pede o
+// toggle por RPC. A IA e o dano ficam desligados durante a danca e sao
+// restaurados ao desligar. O tick e repetido a 10 Hz por CallLater.
 //------------------------------------------------------------------------------------------------
 
 enum GPS_EDanceStyle
@@ -32,14 +24,11 @@ enum GPS_EDanceStyle
     ROBOT,
     TORNADO,
     HOP,
-    ROLLER,
+    DISCO,
     MOONWALK,
-    RAGDOLL,
     COUNT
 }
 
-//------------------------------------------------------------------------------------------------
-// Estado individual de um soldado que esta dancando.
 //------------------------------------------------------------------------------------------------
 class GPS_DanceDancer
 {
@@ -50,16 +39,13 @@ class GPS_DanceDancer
     int m_iJumpHold;
     int m_iLoiterAttempts;
     float m_fActionTimer;
+    float m_fLoiterGrace;
     float m_fMoveSpeed;
     float m_fSpinSpeed;
-    float m_fLoiterGrace;
-    float m_fRagdollTimer;
-    float m_fRagdollRefresh;
     float m_fGroovePhase;
     float m_fGrooveSpeed;
     bool m_bAIWasActive;
     bool m_bDamageWasEnabled;
-    bool m_bRagdollActive;
 
     //------------------------------------------------------------------------------------------------
     void GPS_DanceDancer(RplId id, int style)
@@ -73,27 +59,21 @@ class GPS_DanceDancer
         m_iPhase = 0;
         m_iJumpHold = 0;
         m_iLoiterAttempts = 0;
-        m_fActionTimer = Math.RandomFloat(1.0, 2.0);
-        m_fMoveSpeed = 0;
-        m_fSpinSpeed = 0;
+        m_fActionTimer = Math.RandomFloat(0.4, 1.0);
         m_fLoiterGrace = 0;
-        m_fRagdollTimer = 0;
-        m_fRagdollRefresh = 0;
-        // Cada soldado tem um compasso proprio, mas todos bem lentos.
+        m_fMoveSpeed = 0.7;
+        m_fSpinSpeed = 0;
         m_fGroovePhase = Math.RandomFloat(0, Math.PI2);
-        m_fGrooveSpeed = Math.RandomFloat(0.55, 0.85);
+        m_fGrooveSpeed = Math.RandomFloat(0.9, 1.4);
         m_bAIWasActive = false;
         m_bDamageWasEnabled = false;
-        m_bRagdollActive = false;
     }
 }
 
 //------------------------------------------------------------------------------------------------
 class GPS_Dance
 {
-    // Os valores 9/10/11 vem de SCR_M_ELoiteringType.c (modded enum do
-    // vanilla). Usamos os numeros diretamente porque o compilador do addon
-    // nao ve os valores adicionados pelo modded enum da biblioteca do jogo.
+    // Valores de SCR_M_ELoiteringType (addon compilado nao ve o modded enum).
     protected static const int LOITER_NONE = 0;
     protected static const int LOITER_CHEERING = 9;
     protected static const int LOITER_BOOING = 10;
@@ -112,8 +92,7 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // SERVIDOR: liga/desliga a danca. Retorna o novo estado para o HUD do
-    // cliente que pediu o toggle.
+    // SERVIDOR: liga/desliga. Retorna o novo estado para o HUD do cliente.
     static bool ToggleForPlayer(int playerId)
     {
         if (!Replication.IsServer() || playerId < 1)
@@ -157,7 +136,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // SERVIDOR: encerra a danca e devolve os soldados ao comportamento normal.
     protected static void StopAll()
     {
         foreach (GPS_DanceDancer dancer : s_aDancers)
@@ -172,8 +150,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // SERVIDOR: tick de 10 Hz. So percorre a lista enquanto a danca estiver
-    // ligada; depois disso o CallLater repetido apenas sai no primeiro if.
     protected static void Tick()
     {
         if (!Replication.IsServer())
@@ -222,10 +198,12 @@ class GPS_Dance
                 continue;
             }
 
-            // Durante o ragdoll o personagem entra em estado de "unconscious"
-            // visual; nao podemos descarta-lo por isso.
-            if (!dancer.m_bRagdollActive && (life != ECharacterLifeState.ALIVE || ctrl.IsUnconscious()))
+            // Nao dançamos cadaveres nem personagens em estado de inconsciente.
+            // SetUnconscious(false) garante que ninguem fique "sentado" se o
+            // jogo tiver colocado o soldado nesse estado por outro motivo.
+            if (life != ECharacterLifeState.ALIVE || ctrl.IsUnconscious())
             {
+                ctrl.SetUnconscious(false);
                 StopDancer(dancer);
                 s_aDancers.Remove(i);
                 continue;
@@ -243,8 +221,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Adiciona soldados IA validos ao redor do jogador. Mantem os mais
-    // proximos quando a quantidade passa do limite.
     protected static void AddDancersAround(IEntity center)
     {
         if (!center)
@@ -274,7 +250,6 @@ class GPS_Dance
             if (!ch)
                 continue;
 
-            // Nunca dance um personagem controlado por jogador.
             if (pm && pm.GetPlayerIdFromControlledEntity(ent) > 0)
                 continue;
 
@@ -344,35 +319,29 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Sorteio com peso: a maioria fica nos estilos de danca em pe; o ragdoll
-    // (o mais caotico) aparece raramente.
     protected static int PickStyle()
     {
         int roll = Math.RandomInt(0, 100);
 
-        if (roll < 16)
+        if (roll < 12)
             return GPS_EDanceStyle.CHEER;
-        if (roll < 32)
+        if (roll < 24)
             return GPS_EDanceStyle.BOO;
-        if (roll < 48)
+        if (roll < 36)
             return GPS_EDanceStyle.SIGN;
-        if (roll < 60)
+        if (roll < 52)
             return GPS_EDanceStyle.ROBOT;
-        if (roll < 71)
+        if (roll < 66)
             return GPS_EDanceStyle.TORNADO;
-        if (roll < 81)
+        if (roll < 80)
             return GPS_EDanceStyle.HOP;
-        if (roll < 89)
-            return GPS_EDanceStyle.ROLLER;
-        if (roll < 96)
-            return GPS_EDanceStyle.MOONWALK;
+        if (roll < 92)
+            return GPS_EDanceStyle.DISCO;
 
-        return GPS_EDanceStyle.RAGDOLL;
+        return GPS_EDanceStyle.MOONWALK;
     }
 
     //------------------------------------------------------------------------------------------------
-    // Aplica o estilo sorteado. Desliga a IA e o dano (os tombos nao podem
-    // matar o dançarino) e prepara a coreografia.
     protected static void ApplyStyle(GPS_DanceDancer dancer)
     {
         IEntity ent = GPS_AICrew.ResolveEntity(dancer.m_Id);
@@ -386,7 +355,7 @@ class GPS_Dance
 
         DeactivateAI(dancer, ch);
         DisableDamage(dancer, ch);
-
+        ctrl.SetUnconscious(false);
         ResetController(ctrl);
 
         int loiter = GetLoiterType(dancer.m_iStyle);
@@ -402,29 +371,27 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Parametros iniciais de cada estilo fisico. Os valores sao baixos de
-    // proposito: a danca inteira deve lembrar camera lenta.
+    // Parametros iniciais. Velocidades visiveis, mas sem exageros: o olho ve o
+    // soldado dançando e ninguem fica parado ou "sentado".
     protected static void SetupProcedural(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
     {
         dancer.m_iPhase = 0;
-        dancer.m_fActionTimer = Math.RandomFloat(1.0, 2.0);
-        dancer.m_fMoveSpeed = 0.25;
+        dancer.m_fActionTimer = Math.RandomFloat(0.4, 1.0);
+        dancer.m_fMoveSpeed = 0.75;
         dancer.m_fSpinSpeed = 0;
         ctrl.SetWantedLeaning(0);
-        ctrl.SetBanking(0);
         ctrl.SetDynamicStance(1.0);
 
         if (dancer.m_iStyle == GPS_EDanceStyle.ROBOT)
         {
-            dancer.m_fMoveSpeed = 0.22;
+            dancer.m_fMoveSpeed = 0.75;
             return;
         }
 
         if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO)
         {
-            // Uma volta completa leva ~6 s.
-            dancer.m_fMoveSpeed = 0.18;
-            dancer.m_fSpinSpeed = Math.RandomFloat(52.0, 72.0);
+            dancer.m_fMoveSpeed = 0.6;
+            dancer.m_fSpinSpeed = Math.RandomFloat(70.0, 110.0);
             if (Math.RandomInt(0, 2) == 0)
                 dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
             return;
@@ -432,54 +399,30 @@ class GPS_Dance
 
         if (dancer.m_iStyle == GPS_EDanceStyle.HOP)
         {
-            dancer.m_fMoveSpeed = 0.24;
+            dancer.m_fMoveSpeed = 0.85;
             return;
         }
 
-        if (dancer.m_iStyle == GPS_EDanceStyle.ROLLER)
+        if (dancer.m_iStyle == GPS_EDanceStyle.DISCO)
         {
-            // Giro lento de "disco", sem rolamento no chao.
-            dancer.m_fMoveSpeed = 0.18;
-            dancer.m_fSpinSpeed = Math.RandomFloat(30.0, 46.0);
+            dancer.m_fMoveSpeed = 0.6;
+            dancer.m_fSpinSpeed = Math.RandomFloat(45.0, 75.0);
             if (Math.RandomInt(0, 2) == 0)
                 dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
             return;
         }
 
-        if (dancer.m_iStyle == GPS_EDanceStyle.MOONWALK)
-        {
-            dancer.m_fMoveSpeed = 0.22;
-            return;
-        }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.RAGDOLL)
-        {
-            dancer.m_fMoveSpeed = 0;
-            StartRagdoll(dancer, ctrl, Math.RandomFloat(7.0, 10.0));
-            return;
-        }
-
-        dancer.m_iStyle = GPS_EDanceStyle.ROBOT;
-        dancer.m_fMoveSpeed = 0.22;
+        dancer.m_fMoveSpeed = 0.7; // MOONWALK
     }
 
     //------------------------------------------------------------------------------------------------
     protected static void TickDancer(GPS_DanceDancer dancer, SCR_ChimeraCharacter ch, SCR_CharacterControllerComponent ctrl, float dt)
     {
-        if (dancer.m_bRagdollActive)
-        {
-            TickRagdoll(dancer, ch, ctrl, dt);
-            return;
-        }
-
         int loiter = GetLoiterType(dancer.m_iStyle);
 
-        // Estilos de torcida: o emote roda sozinho. Se nao iniciar, tenta de
-        // novo e depois cai para um estilo fisico para nao ficar parado.
+        // Estilos de torcida: o emote e uma animacao real do jogo e ja e visivel.
         if (loiter != LOITER_NONE)
         {
-            TickJumpRoll(dancer, ctrl);
-
             if (ctrl.IsLoitering())
                 return;
 
@@ -501,7 +444,7 @@ class GPS_Dance
             return;
         }
 
-        // Estilos fisicos: balanco continuo e lento + acoes espacadas.
+        // Estilos procedurais: balanco continuo + acoes ritmicas + deslocamento.
         TickJumpRoll(dancer, ctrl);
         ApplyGroove(dancer, ctrl, dt);
 
@@ -524,8 +467,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Padrao de cada estilo. As acoes sao espacadas (2,0 s a 2,4 s) para dar
-    // a sensacao de camera lenta. Pulos e gestos sao raros.
     protected static void DoProceduralAction(GPS_DanceDancer dancer, SCR_ChimeraCharacter ch, SCR_CharacterControllerComponent ctrl)
     {
         if (dancer.m_iStyle == GPS_EDanceStyle.ROBOT)
@@ -537,7 +478,7 @@ class GPS_Dance
 
             if (dancer.m_iPhase % 3 == 0)
                 PlayGesture(ctrl);
-            if (dancer.m_iPhase % 8 == 0)
+            if (dancer.m_iPhase % 6 == 0)
                 dancer.m_iMoveDir = -dancer.m_iMoveDir;
             return;
         }
@@ -546,106 +487,60 @@ class GPS_Dance
         {
             if (dancer.m_iPhase % 2 == 0)
                 PlayGesture(ctrl);
-            if (dancer.m_iPhase % 4 == 0)
+            if (dancer.m_iPhase % 3 == 0)
                 dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
             return;
         }
 
         if (dancer.m_iStyle == GPS_EDanceStyle.HOP)
         {
-            // Um pulinho a cada 4 acoes (~8 s), nunca em sequencia.
-            if (dancer.m_iPhase % 4 == 0)
+            if (dancer.m_iPhase % 3 == 0)
                 StartJump(dancer, ctrl);
-            if (dancer.m_iPhase % 5 == 0)
+            if (dancer.m_iPhase % 4 == 0)
                 PlayGesture(ctrl);
-            if (dancer.m_iPhase % 6 == 0)
+            if (dancer.m_iPhase % 5 == 0)
                 dancer.m_iMoveDir = -dancer.m_iMoveDir;
             return;
         }
 
-        if (dancer.m_iStyle == GPS_EDanceStyle.ROLLER)
+        if (dancer.m_iStyle == GPS_EDanceStyle.DISCO)
         {
-            // Giro de disco bem lento; nada de rolamento no chao.
+            if (dancer.m_iPhase % 2 == 0)
+                PlayGesture(ctrl);
             if (dancer.m_iPhase % 3 == 0)
                 dancer.m_fSpinSpeed = -dancer.m_fSpinSpeed;
-            if (dancer.m_iPhase % 3 == 0)
-                PlayGesture(ctrl);
-            if (dancer.m_iPhase % 5 == 0)
-                dancer.m_iMoveDir = -dancer.m_iMoveDir;
-            return;
-        }
-
-        if (dancer.m_iStyle == GPS_EDanceStyle.MOONWALK)
-        {
-            if (dancer.m_iPhase % 3 == 0)
-                PlayGesture(ctrl);
             if (dancer.m_iPhase % 4 == 0)
                 dancer.m_iMoveDir = -dancer.m_iMoveDir;
             return;
         }
 
-        PlayGesture(ctrl);
+        // MOONWALK
+        if (dancer.m_iPhase % 3 == 0)
+            PlayGesture(ctrl);
+        if (dancer.m_iPhase % 4 == 0)
+            dancer.m_iMoveDir = -dancer.m_iMoveDir;
     }
 
     //------------------------------------------------------------------------------------------------
-    // Ragdoll lento: o soldado cai e recebe empurroes pequenos, como um
-    // breakdance sonolento. Sem arremesso para o ar e sem espasmos por tick.
-    protected static void StartRagdoll(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl, float duration)
+    // Balanco continuo: senoide por soldado. Nunca baixa o stance a ponto de
+    // parecer que o soldado sentou no chao.
+    protected static void ApplyGroove(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl, float dt)
     {
-        ctrl.Ragdoll(duration + 1.5);
-        dancer.m_bRagdollActive = true;
-        dancer.m_fRagdollTimer = duration;
-        dancer.m_fRagdollRefresh = 1.5;
-        dancer.m_iJumpHold = 0;
-        ctrl.SetJump(0);
-        ctrl.SetMovement(0, vector.Forward);
-    }
+        dancer.m_fGroovePhase += dt * dancer.m_fGrooveSpeed;
+        if (dancer.m_fGroovePhase > Math.PI2)
+            dancer.m_fGroovePhase -= Math.PI2;
 
-    //------------------------------------------------------------------------------------------------
-    protected static void TickRagdoll(GPS_DanceDancer dancer, SCR_ChimeraCharacter ch, SCR_CharacterControllerComponent ctrl, float dt)
-    {
-        dancer.m_fRagdollTimer -= dt;
-        dancer.m_fRagdollRefresh -= dt;
+        float sway = Math.Sin(dancer.m_fGroovePhase);
+        float lean = Math.Cos(dancer.m_fGroovePhase);
 
-        PhysicsRagdoll rag = PhysicsRagdoll.GetRagdoll(ch);
-        if (rag && dancer.m_fRagdollRefresh <= 0)
-        {
-            ctrl.RefreshRagdoll(1.0);
-
-            int bones = rag.GetNumBones();
-            if (bones > 0)
-            {
-                // Um unico osso por vez, a cada 1.5 s, com forca pequena.
-                Physics bone = rag.GetBoneRigidBody(Math.RandomInt(0, bones));
-                if (bone && bone.IsDynamic())
-                {
-                    bone.ApplyImpulse({ Math.RandomFloat(-0.6, 0.6), Math.RandomFloat(0.5, 1.4), Math.RandomFloat(-0.6, 0.6) });
-                    bone.ApplyTorque({ Math.RandomFloat(-5.0, 5.0), Math.RandomFloat(-5.0, 5.0), Math.RandomFloat(-5.0, 5.0) });
-                }
-            }
-
-            dancer.m_fRagdollRefresh = 1.5;
-        }
-
-        if (dancer.m_fRagdollTimer > 0)
-            return;
-
-        // Fim do ragdoll: levanta devagar e volta a dancar em pe.
-        ctrl.RefreshRagdoll(0.0);
-        dancer.m_bRagdollActive = false;
-        ctrl.SetStanceChange(ECharacterStanceChange.STANCECHANGE_TOERECTED);
-        ctrl.ForceStance(ECharacterStance.STAND);
-
-        dancer.m_iStyle = GPS_EDanceStyle.ROBOT;
-        dancer.m_fActionTimer = 2.0;
-        ResetController(ctrl);
-        SetupProcedural(dancer, ctrl);
+        ctrl.SetDynamicStance(0.90 + 0.08 * sway);
+        ctrl.SetWantedLeaning(0.25 * lean);
     }
 
     //------------------------------------------------------------------------------------------------
     protected static vector GetMoveVector(GPS_DanceDancer dancer)
     {
-        if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO)
+        if (dancer.m_iStyle == GPS_EDanceStyle.TORNADO || dancer.m_iStyle == GPS_EDanceStyle.DISCO)
             return { 0, 0, 1 };
 
         if (dancer.m_iStyle == GPS_EDanceStyle.MOONWALK)
@@ -656,39 +551,20 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Balanco corporal continuo: uma senoide lenta por soldado. E o que da a
-    // sensacao de "camera lenta" mesmo entre as acoes discretas.
-    protected static void ApplyGroove(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl, float dt)
-    {
-        if (dancer.m_iStyle == GPS_EDanceStyle.ROBOT)
-            return;
-
-        dancer.m_fGroovePhase += dt * dancer.m_fGrooveSpeed;
-        if (dancer.m_fGroovePhase > Math.PI2)
-            dancer.m_fGroovePhase -= Math.PI2;
-
-        float sway = Math.Sin(dancer.m_fGroovePhase);
-        float lean = Math.Cos(dancer.m_fGroovePhase);
-
-        ctrl.SetDynamicStance(0.80 + 0.14 * sway);
-        ctrl.SetWantedLeaning(0.12 * lean);
-    }
-
-    //------------------------------------------------------------------------------------------------
     protected static float GetActionInterval(int style)
     {
         if (style == GPS_EDanceStyle.ROBOT)
-            return 2.0;
+            return 1.2;
         if (style == GPS_EDanceStyle.TORNADO)
-            return 2.4;
+            return 1.4;
         if (style == GPS_EDanceStyle.HOP)
-            return 2.0;
-        if (style == GPS_EDanceStyle.ROLLER)
-            return 2.2;
+            return 1.1;
+        if (style == GPS_EDanceStyle.DISCO)
+            return 1.3;
         if (style == GPS_EDanceStyle.MOONWALK)
-            return 2.0;
+            return 1.2;
 
-        return 2.0;
+        return 1.2;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -709,7 +585,7 @@ class GPS_Dance
     {
         int gesture = ECharacterGestures.POINT_WITH_FINGER;
 
-        int pick = Math.RandomInt(0, 7);
+        int pick = Math.RandomInt(0, 6);
         if (pick == 1)
             gesture = ECharacterGestures.COMMAND_STOP;
         else if (pick == 2)
@@ -717,13 +593,11 @@ class GPS_Dance
         else if (pick == 3)
             gesture = ECharacterGestures.COMMAND_MOVE;
         else if (pick == 4)
-            gesture = ECharacterGestures.COMMAND_GET_IN_THAT_VEHICLE;
+            gesture = ECharacterGestures.SALUTE;
         else if (pick == 5)
             gesture = ECharacterGestures.COMMAND_GET_IN;
-        else if (pick == 6)
-            gesture = ECharacterGestures.SALUTE;
 
-        ctrl.TryStartCharacterGesture(gesture, 1800);
+        ctrl.TryStartCharacterGesture(gesture, 1600);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -734,8 +608,6 @@ class GPS_Dance
     }
 
     //------------------------------------------------------------------------------------------------
-    // Solta o pulo depois de alguns ticks para nao repetir a acao sem parar
-    // (o input do engine e analogico).
     protected static void TickJumpRoll(GPS_DanceDancer dancer, SCR_CharacterControllerComponent ctrl)
     {
         if (dancer.m_iJumpHold <= 0)
@@ -753,7 +625,6 @@ class GPS_Dance
         ctrl.SetJump(0);
         ctrl.SetRoll(0);
         ctrl.SetWantedLeaning(0);
-        ctrl.SetBanking(0);
         ctrl.SetDynamicStance(1.0);
     }
 
@@ -819,13 +690,7 @@ class GPS_Dance
         if (ctrl)
         {
             ctrl.StopLoitering(false);
-
-            if (dancer.m_bRagdollActive)
-            {
-                ctrl.RefreshRagdoll(0.0);
-                dancer.m_bRagdollActive = false;
-            }
-
+            ctrl.SetUnconscious(false);
             ResetController(ctrl);
 
             if (ctrl.GetLifeState() == ECharacterLifeState.ALIVE)

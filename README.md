@@ -40,9 +40,9 @@ TacticalGPS/
             │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
             │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
             │   ├── GPS_Tanks.c             # spawn e marcação de blindados (Numpad3)
-            │   └── GPS_Dance.c             # dança lenta dos soldados IA (Numpad9)
+            │   └── GPS_Dance.c             # dança dos soldados IA (Numpad9)
             └── Gear/
-                └── GPS_Gear.c              # entrega da SVD por Numpad0
+                └── GPS_Gear.c              # entrega da Barrett M82 por Numpad0
 ```
 
 ---
@@ -51,23 +51,24 @@ TacticalGPS/
 
 | Tecla | Ação |
 |---|---|
-| **Numpad0** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
+| **Numpad0** | Recebe Barrett M82 (5AC2954C784671B3) com mira Nightforce (669298777844A0C2), magazine cheia e carregadores extras |
 | **Numpad1** | Spawna 4 bots aliados no seu grupo, que obedecem aos comandos do jogo |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) |
-| **Numpad9** | Liga/desliga a dança lenta dos soldados IA no raio do jogador |
+| **Numpad9** | Liga/desliga a dança dos soldados IA no raio do jogador |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
 (pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
 automaticamente no minimapa e no mapa fullscreen.
 
-A dança de Numpad9 é **em câmera lenta**: os soldados param, balançam o corpo,
-fazem giros suaves e às vezes caem em um ragdoll tranquilo. Cada um tem ritmo,
-fase e estilo próprios. Apertar Numpad9 de novo devolve todos ao comportamento
+A dança de Numpad9 é visível e estável: os soldados param, balançam o corpo,
+dão passos laterais, giram devagar, fazem gestos e emotes de torcida. Cada um
+tem ritmo, fase e estilo próprios. Não há ragdoll (ele deixava os soldados
+sentados no chão). Apertar Numpad9 de novo devolve todos ao comportamento
 normal.
 
 Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
@@ -218,7 +219,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7, Numpad8 (SVD, bots, helis, tanques, outros, munição, minimapa)
+  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7..9 (Barrett M82, bots, helis, tanques, outros, munição, minimapa, dança)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -293,7 +294,8 @@ pontos ciano com o nome de cada um.
 
 **`GPS_Gear`** — atalho Numpad0:
 - `Resource.Load()` com caminhos relativos, `SpawnEntityPrefab()` e
-  `InventoryStorageManagerComponent` para entregar a SVD com mira PSO.
+  `InventoryStorageManagerComponent` para entregar a Barrett M82 (mod workshop
+  `5AC2954C784671B3`).
 - `TryEquipRightHandItem()` + `BaseMagazineComponent.SetAmmoCount()` para
   equipar com magazine cheia e carregadores extras.
 
@@ -571,9 +573,12 @@ carregados; se um prefab não existir, ele é ignorado no spawn.
 
 ## Arma e munição por atalho (Numpad0)
 
-Pressione **Numpad0** para receber, no jogador local:
+Pressione **Numpad0** para receber, no jogador local (com os mods **Barrett M82**
+`5AC2954C784671B3` e **Nightforce ATACR 7-35x56mm** `669298777844A0C2`
+carregados na partida, além das dependências do Nightforce):
 
-- fuzil **SVD com mira PSO**, equipado na mão;
+- fuzil **Barrett M82** com a mira **Nightforce ATACR 7-35x56mm** acoplada,
+  equipado na mão;
 - magazine instalada **cheia**;
 - carregadores extras cheios no inventário.
 
@@ -587,8 +592,9 @@ Funcionamento:
 - O atalho é uma action do InputManager (`GPS_Gear`, Numpad0) registrada por
   `AddActionListener()`; há cooldown de 0,3 s para evitar repetição.
 
-Ajustes em `GPS_Config.c`: `SNIPER_PREFAB`, `SNIPER_MAG_PREFAB` e
-`SNIPER_MAG_COUNT` (4). Para trocar de arma, basta mudar o caminho do prefab.
+Ajustes em `GPS_Config.c`: `SNIPER_PREFAB`, `SNIPER_MAG_PREFAB`,
+`SNIPER_OPTIC_PREFAB` e `SNIPER_MAG_COUNT` (4). Se o mod da mira não estiver
+carregado, a mira vai para o depósito e a Barrett continua sendo entregue.
 
 Limitações: a entrega é **local** (cliente). Em partida multiplayer
 autoritativa o servidor pode rejeitar a inserção no inventário; o ideal nesse

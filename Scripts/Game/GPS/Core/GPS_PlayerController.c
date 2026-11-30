@@ -131,12 +131,19 @@ modded class SCR_PlayerController
         if (GetGame().GetMenuManager().IsAnyMenuOpen())
             return;
 
+        // Nao emprestamos o singleton do mapa enquanto o mundo ainda esta
+        // carregando. Com mods adicionais o carregamento demora mais e abrir
+        // nessa janela derrubava o jogo com AV em 0x20.
+        SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+        if (!mapEntity || mapEntity.GetMapSizeX() <= 0 || mapEntity.GetMapSizeY() <= 0)
+            return;
+
         m_GPSMiniMap.Open();
     }
 
     //------------------------------------------------------------------------------------------------
     // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
-    //   Numpad0 = SVD, Numpad1 = bots, Numpad2 = helicópteros,
+    //   Numpad0 = Barrett M82, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores,
     //   Numpad7 = munição infinita (jogador, helicópteros e tanques),
     //   Numpad8 = liga/desliga o minimapa (inclusive em campanha),
@@ -541,7 +548,7 @@ modded class SCR_PlayerController
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
-        m_fMiniMapDelay = 3.0;
+        m_fMiniMapDelay = 8.0;
         // Em campanha o minimapa comeca desligado (o jogador liga com Numpad8).
         m_bMiniMapEnabled = !SCR_GameModeCampaign.Cast(GetGame().GetGameMode()) || GPS_Config.MINIMAP_CAMPAIGN_DEFAULT_ON;
         m_GPSLastVehicle = null;
@@ -772,7 +779,7 @@ modded class SCR_PlayerController
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
-        m_fMiniMapDelay = 3.0;
+        m_fMiniMapDelay = 8.0;
         m_GPSLastVehicle = null;
 
     }

@@ -200,11 +200,15 @@ class GPS_Config
     //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (Numpad0)
     //------------------------------------------------------------------------------------------------
-    // SVD com mira PSO e carregadores de 7,62x54 mm. Caminhos relativos: o
-    // Resource.Load resolve pelo ResourceDB, sem precisar de GUID no codigo.
-    static const ResourceName SNIPER_PREFAB = "Prefabs/Weapons/Rifles/SVD/Rifle_SVD_PSO.et";
-    static const ResourceName SNIPER_MAG_PREFAB = "Prefabs/Weapons/Magazines/Magazine_762x54_SVD_10rnd_Sniper.et";
+    // Barrett M82 do workshop 5AC2954C784671B3 (prefabs enviados pelo mod
+    // BaconBarrett). Carregador padrao da arma: 10 tiros de 12,7x99 mm M2.
+    // Caminhos relativos: o Resource.Load resolve pelo ResourceDB, sem GUID.
+    static const ResourceName SNIPER_PREFAB = "Prefabs/Weapons/Rifles/M14/Rifle_BaconBarrettM82.et";
+    static const ResourceName SNIPER_MAG_PREFAB = "Prefabs/Weapons/Magazines/BaconM82_Magazine_M2.et";
     static const int SNIPER_MAG_COUNT = 4;
+    // Mira Nightforce ATACR 7-35x56mm do workshop 669298777844A0C2.
+    // Carregada no slot de optica da Barrett quando o mod esta na partida.
+    static const ResourceName SNIPER_OPTIC_PREFAB = "NF ATACR 7-35/Prefabs/NF ATACR 7-35x56mm/NF_ATACR_735.et";
 
     //------------------------------------------------------------------------------------------------
     // DANCA DOS SOLDADOS IA (Numpad9)
