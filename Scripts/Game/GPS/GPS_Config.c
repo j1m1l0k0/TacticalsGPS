@@ -104,6 +104,22 @@ class GPS_Config
     static const float ENEMY_DOT_RADIUS_MAP = 5.0;
 
     //------------------------------------------------------------------------------------------------
+    // EQUIPE DE BOTS ALIADOS (CTRL+SHIFT+B)
+    //------------------------------------------------------------------------------------------------
+    // Soldados IA da sua facção que acompanham o jogador. Caminho relativo:
+    // prefab de soldado com controller de IA do vanilla.
+    static const ResourceName BOT_PREFAB = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et";
+    static const ResourceName BOT_GROUP_PREFAB = "Prefabs/AI/Groups/Group_Base.et";
+
+    // Quantidade e distancia do spawn em relacao ao jogador.
+    static const int BOT_COUNT = 3;
+    static const float BOT_SPAWN_RADIUS = 8.0;
+
+    // Pontos amigos (verde) no minimapa e no mapa fullscreen.
+    static const float BOT_DOT_RADIUS = 4.0;
+    static const float BOT_DOT_RADIUS_MAP = 5.0;
+
+    //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (CTRL+B)
     //------------------------------------------------------------------------------------------------
     // SVD com mira PSO e carregadores de 7,62x54 mm. Caminhos relativos: o

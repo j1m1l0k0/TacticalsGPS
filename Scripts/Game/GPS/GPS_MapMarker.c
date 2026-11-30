@@ -30,6 +30,7 @@ class GPS_MapMarker
     protected ref array<ref PolygonDrawCommand> m_OtherDots;
     protected ref array<ref TextDrawCommand> m_OtherLabels;
     protected ref array<ref PolygonDrawCommand> m_EnemyDots;
+    protected ref array<ref PolygonDrawCommand> m_BotDots;
 
     //------------------------------------------------------------------------------------------------
     bool IsActive()
@@ -100,8 +101,10 @@ class GPS_MapMarker
 
         m_Commands = new array<ref CanvasWidgetCommand>();
 
-        // Inimigos por baixo, depois os outros jogadores; o nosso ponto vai por cima.
+        // Inimigos por baixo, depois bots aliados e outros jogadores;
+        // o nosso ponto vai por cima.
         BuildEnemyCommands();
+        BuildBotCommands();
         BuildOtherCommands();
 
         Color outlineColor = new Color(0.05, 0.03, 0.02, 1.0);
@@ -198,6 +201,55 @@ class GPS_MapMarker
                 verts.Insert(sy + radius * Math.Sin(a));
             }
             m_EnemyDots[i].m_Vertices = verts;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pool de pontos verdes para a equipe de bots aliados.
+    protected void BuildBotCommands()
+    {
+        m_BotDots = new array<ref PolygonDrawCommand>();
+
+        Color botColor = new Color(0.20, 1.0, 0.35, 1.0);
+        for (int i = 0; i < GPS_Config.BOT_COUNT; i++)
+        {
+            PolygonDrawCommand dot = new PolygonDrawCommand();
+            dot.m_iColor = botColor.PackToInt();
+            dot.m_Vertices = new array<float>();
+            m_BotDots.Insert(dot);
+            m_Commands.Insert(dot);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected void DrawBots(GPS_Bots bots)
+    {
+        if (!m_BotDots || !m_MapEntity || !bots)
+            return;
+
+        int count = bots.Count();
+        float radius = GPS_Config.BOT_DOT_RADIUS_MAP;
+
+        for (int i = 0; i < m_BotDots.Count(); i++)
+        {
+            if (i >= count)
+            {
+                m_BotDots[i].m_Vertices = new array<float>();
+                continue;
+            }
+
+            vector p = bots.Get(i);
+            int sx, sy;
+            m_MapEntity.WorldToScreenCustom(p[0], p[2], sx, sy, m_MapEntity.GetCurrentZoom(), true);
+
+            array<float> verts = new array<float>();
+            for (int n = 0; n < 12; n++)
+            {
+                float a = (n * 30) * Math.DEG2RAD;
+                verts.Insert(sx + radius * Math.Cos(a));
+                verts.Insert(sy + radius * Math.Sin(a));
+            }
+            m_BotDots[i].m_Vertices = verts;
         }
     }
 
@@ -428,7 +480,7 @@ class GPS_MapMarker
 
     //------------------------------------------------------------------------------------------------
     // worldPos: posição do jogador (x, y, z). heading em graus.
-    void Update(vector worldPos, float heading, string info, int localId, GPS_EnemyRadar radar)
+    void Update(vector worldPos, float heading, string info, int localId, GPS_EnemyRadar radar, GPS_Bots bots)
     {
         if (!m_bActive || !m_Item)
             return;
@@ -446,6 +498,7 @@ class GPS_MapMarker
             DrawOthers(localId);
 
         DrawEnemies(radar);
+        DrawBots(bots);
 
         if (m_Canvas && m_MapEntity)
         {
@@ -476,6 +529,7 @@ class GPS_MapMarker
         m_OtherDots = null;
         m_OtherLabels = null;
         m_EnemyDots = null;
+        m_BotDots = null;
         m_MapEntity = null;
 
         m_sLastInfo = "";

@@ -24,9 +24,10 @@ Scripts/Game/GPS/
 ├── GPS_Config.c            # constantes e calibração
 ├── GPS_Geo.c               # mundo <-> lat/lon + formatação
 ├── GPS_HUD.c               # HUD procedural
-├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos
+├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes
 ├── GPS_MiniMap.c           # minimapa estilo GTA
 ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
+├── GPS_Bots.c              # equipe de bots aliados
 ├── GPS_Gear.c              # CTRL+B (SVD com mira e munição)
 └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```

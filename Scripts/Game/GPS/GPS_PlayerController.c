@@ -18,6 +18,7 @@ modded class SCR_PlayerController
     protected ref GPS_MapMarker m_GPSMarker;
     protected ref GPS_MiniMap m_GPSMiniMap;
     protected ref GPS_EnemyRadar m_GPSRadar;
+    protected ref GPS_Bots m_GPSBots;
 
     protected bool m_bGPSReady;
     protected bool m_bGeoFromMap;
@@ -28,6 +29,7 @@ modded class SCR_PlayerController
     protected float m_fToggleCooldown;
     protected float m_fMiniMapReopen;
     protected float m_fGearCooldown;
+    protected float m_fBotCooldown;
 
     protected vector m_vGPSLastPos;
     protected bool m_bGPSHasLastPos;
@@ -115,8 +117,9 @@ modded class SCR_PlayerController
     protected void CheckGearKey()
     {
         int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
+        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
         int b = Debug.KeyState(KeyCode.KC_B);
-        if (ctrl == 0 || b == 0)
+        if (ctrl == 0 || b == 0 || shift != 0)
             return;
 
         Debug.ClearKey(KeyCode.KC_B);
@@ -152,12 +155,37 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    // CTRL+SHIFT+B spawna a equipe de bots aliados (uma vez por sessao).
+    protected void CheckBotsKey()
+    {
+        int ctrl = Debug.KeyState(KeyCode.KC_LCONTROL);
+        int shift = Debug.KeyState(KeyCode.KC_LSHIFT);
+        int b = Debug.KeyState(KeyCode.KC_B);
+        if (ctrl == 0 || shift == 0 || b == 0)
+            return;
+
+        Debug.ClearKey(KeyCode.KC_B);
+        Debug.ClearKey(KeyCode.KC_LSHIFT);
+        Debug.ClearKey(KeyCode.KC_LCONTROL);
+        m_fBotCooldown = 1.0;
+
+        IEntity player = GetControlledEntity();
+        if (player && m_GPSBots)
+            m_GPSBots.Spawn(player);
+    }
+
+    //------------------------------------------------------------------------------------------------
     protected void HandleInput(float dt)
     {
         if (m_fGearCooldown > 0)
             m_fGearCooldown -= dt;
         else
             CheckGearKey();
+
+        if (m_fBotCooldown > 0)
+            m_fBotCooldown -= dt;
+        else
+            CheckBotsKey();
 
         if (m_fToggleCooldown > 0)
             m_fToggleCooldown -= dt;
@@ -175,6 +203,7 @@ modded class SCR_PlayerController
         m_GPSHud = new GPS_HUD();
         m_GPSMiniMap = new GPS_MiniMap();
         m_GPSRadar = new GPS_EnemyRadar();
+        m_GPSBots = new GPS_Bots();
 
         if (!m_GPSHud.Create())
         {
@@ -190,6 +219,7 @@ modded class SCR_PlayerController
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fGearCooldown = 0;
+        m_fBotCooldown = 0;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -255,6 +285,8 @@ modded class SCR_PlayerController
         // Varredura de NPCs hostis (a cada 0.5 s, posições relidas a 10 Hz).
         if (m_GPSRadar)
             m_GPSRadar.Update(dt, player);
+        if (m_GPSBots)
+            m_GPSBots.Update();
 
         PlayerManager pm = GetGame().GetPlayerManager();
         int localId = -1;
@@ -286,10 +318,10 @@ modded class SCR_PlayerController
             m_GPSHud.Update(coords, grid, telemetry, status);
 
         if (m_GPSMarker && m_GPSMarker.IsActive())
-            m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar);
+            m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar, m_GPSBots);
 
         if (m_GPSMiniMap)
-            m_GPSMiniMap.Update(pos, yaw, m_GPSRadar);
+            m_GPSMiniMap.Update(pos, yaw, m_GPSRadar, m_GPSBots);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -330,7 +362,7 @@ modded class SCR_PlayerController
         float lat;
         float lon;
         m_GPSGeo.WorldToLatLon(pos, lat, lon);
-        m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar);
+        m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar, m_GPSBots);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -384,6 +416,7 @@ modded class SCR_PlayerController
         }
 
         m_GPSRadar = null;
+        m_GPSBots = null;
 
         if (m_GPSHud)
         {
@@ -400,5 +433,6 @@ modded class SCR_PlayerController
         m_fToggleCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fGearCooldown = 0;
+        m_fBotCooldown = 0;
     }
 }

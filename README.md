@@ -23,9 +23,10 @@ TacticalGPS/
             ├── GPS_Config.c            # constantes e calibração
             ├── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
             ├── GPS_HUD.c               # HUD procedural (sem .layout)
-            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos
+            ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots
             ├── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
             ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
+            ├── GPS_Bots.c              # equipe de bots aliados (CTRL+SHIFT+B)
             ├── GPS_Gear.c              # entrega da SVD por CTRL+B
             └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ```
@@ -37,12 +38,13 @@ TacticalGPS/
 | Tecla | Ação |
 |---|---|
 | **CTRL+B** | Recebe SVD com mira PSO, magazine cheia e carregadores extras |
+| **CTRL+SHIFT+B** | Spawna uma equipe de bots aliados que seguem o jogador |
 | **CTRL+SHIFT+O** | Liga/desliga os outros jogadores no mapa (pontos ciano) |
 | **O** (sozinha) | Não é usada pelo mod — ativa a bússola do vanilla |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
-Os inimigos (pontos vermelhos) não têm atalho: aparecem automaticamente no
-minimapa e no mapa fullscreen.
+Os inimigos (pontos vermelhos) e os bots aliados (pontos verdes) não têm atalho
+de toggle: aparecem automaticamente no minimapa e no mapa fullscreen.
 
 As teclas são lidas com `Debug.KeyState()` + `Debug.ClearKey()`, sem criar
 actions nem editar arquivos de input. Por isso não aparecem no menu de controles.
@@ -420,6 +422,27 @@ Ajustes em `GPS_Config.c`: `ENEMY_SCAN_RANGE` (350 m), `ENEMY_SCAN_INTERVAL`,
 Limitação: só aparecem inimigos registrados no `TagSystem` na categoria
 `NameTag` (soldados do vanilla). NPCs de mods que não se registrarem nessa
 categoria não são detectados.
+
+---
+
+## Equipe de bots aliados (CTRL+SHIFT+B)
+
+Pressione **CTRL+SHIFT+B** para spawnar uma pequena equipe de soldados IA da sua
+facção, perto do jogador. Os bots recebem a facção do jogador, entram em um
+grupo de IA e recebem waypoint de seguir (`AIWaypoint_Follow`), para acompanhar
+o jogador durante a missão.
+
+- `GPS_Bots.c` spawna os personagens com `Resource.Load()` + `SpawnEntityPrefab()`.
+- Os bots são adicionados a um `SCR_AIGroup`, ativados com `ActivateAI()` e
+  marcados como `CRITICAL` no orçamento de IA.
+- No minimapa e no mapa fullscreen aparecem como **pontos verdes**.
+- Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`, `BOT_COUNT`,
+  `BOT_SPAWN_RADIUS`, `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
+
+Limitações: spawn **local** (como a entrega da arma), uma vez por sessão; em
+multiplayer autoritativo pode ser rejeitado. O prefab padrão é
+`Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et` — em
+missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 
 ---
 
