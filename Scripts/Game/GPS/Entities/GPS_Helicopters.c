@@ -19,6 +19,7 @@ class GPS_Helicopters
     protected ref array<vector> m_aPositions;
     protected ref array<float> m_aBoardedTimer;
     protected ref array<bool> m_aFlightStarted;
+    protected ref array<bool> m_aPlayerPiloting;
     protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
 
@@ -93,6 +94,32 @@ class GPS_Helicopters
         if (m_aFlightStarted[index])
             return;
 
+        if (!m_aPlayerPiloting)
+            m_aPlayerPiloting = new array<bool>();
+        while (m_aPlayerPiloting.Count() <= index)
+            m_aPlayerPiloting.Insert(false);
+
+        // Jogador no assento de PILOTO: ele assume o controle. Nao ha decolagem
+        // automatica nem ordem ao grupo; avisa o servidor para liberar a
+        // tripulacao IA que foi ejetada e nao fica parada fora.
+        if (GPS_AICrew.IsPlayerDriving(heli, player))
+        {
+            if (m_aPlayerPiloting[index])
+                return;
+
+            m_aPlayerPiloting[index] = true;
+            m_aFlightStarted[index] = true;
+
+            if (index < m_aGroupIds.Count())
+            {
+                RplId groupId = m_aGroupIds[index];
+                if (groupId && groupId.IsValid() && m_Controller)
+                    m_Controller.RequestVehicleTakeover(groupId);
+            }
+            return;
+        }
+        m_aPlayerPiloting[index] = false;
+
         if (!IsPlayerInside(heli, player))
         {
             m_aBoardedTimer[index] = -1;
@@ -153,6 +180,7 @@ class GPS_Helicopters
         m_aPositions = new array<vector>();
         m_aBoardedTimer = new array<float>();
         m_aFlightStarted = new array<bool>();
+        m_aPlayerPiloting = new array<bool>();
 
         if (m_Controller)
             m_Controller.RequestHelisSpawn();
@@ -171,6 +199,7 @@ class GPS_Helicopters
         // Reinicia os temporizadores de decolagem para a quantidade recebida.
         m_aBoardedTimer = new array<float>();
         m_aFlightStarted = new array<bool>();
+        m_aPlayerPiloting = new array<bool>();
         int count = 0;
         if (m_aHeliIds)
             count = m_aHeliIds.Count();
@@ -178,6 +207,7 @@ class GPS_Helicopters
         {
             m_aBoardedTimer.Insert(-1);
             m_aFlightStarted.Insert(false);
+            m_aPlayerPiloting.Insert(false);
         }
 
         Resolve();

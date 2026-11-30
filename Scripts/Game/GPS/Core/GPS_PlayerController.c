@@ -290,6 +290,12 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    void RequestVehicleTakeover(RplId groupId)
+    {
+        Rpc(RPC_GPS_VehicleTakeover, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
     void RequestInfiniteAmmoToggle()
     {
         Rpc(RPC_GPS_ToggleInfiniteAmmo);
@@ -423,6 +429,25 @@ modded class SCR_PlayerController
             return;
 
         GPS_AICrew.DriveTo(group, group.GetOrigin(), GPS_Config.HELI_WANDER_DISTANCE);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_VehicleTakeover(RplId groupId)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        if (!group)
+            return;
+
+        PlayerManager pm = GetGame().GetPlayerManager();
+        IEntity player = null;
+        if (pm)
+            player = pm.GetPlayerControlledEntity(GetPlayerId());
+
+        GPS_AICrew.ReleaseVehicleControl(group, player);
     }
 
     //------------------------------------------------------------------------------------------------

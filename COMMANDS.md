@@ -65,7 +65,8 @@ Marcados com pontos amarelos.
 ### Numpad3 — Blindados
 Spawna 3 blindados do vanilla (BTR-70, BRDM-2 e M1025) perto do jogador. Cada
 um tem **motorista tático**: o blindado segue você e para a 25 m; se você entrar
-no próprio blindado, o motorista não recebe ordem de movimento. Marcados com
+no assento de **motorista**, o soldado IA é ejetado e liberado (segui você a pé)
+— se entrar como atirador/passageiro, o motorista IA continua dirigindo. Marcados com
 pontos laranja. Os prefabs são configuráveis em `GPS_Config.c`.
 
 > O spawn e as ordens de IA de Numpad1..3 são enviados por RPC e executados no

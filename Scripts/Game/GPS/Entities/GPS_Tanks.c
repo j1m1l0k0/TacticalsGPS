@@ -18,6 +18,7 @@ class GPS_Tanks
     protected ref array<vector> m_aPositions;
     protected ref array<vector> m_aOrderTarget;
     protected ref array<float> m_aOrderTimer;
+    protected ref array<bool> m_aPlayerDriving;
     protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
 
@@ -100,9 +101,26 @@ class GPS_Tanks
         if (!groupId || !groupId.IsValid())
             return;
 
-        // Jogador dentro deste blindado: nao da ordem de movimento.
-        if (IsPlayerInside(tank, player))
+        if (!m_aPlayerDriving)
+            m_aPlayerDriving = new array<bool>();
+        while (m_aPlayerDriving.Count() <= index)
+            m_aPlayerDriving.Insert(false);
+
+        // So o assento de MOTORISTA interfere: se o jogador entrar como
+        // atirador/passageiro, o motorista IA continua seguindo. Quando o
+        // jogador assume a direcao, avisa o servidor para liberar a tripulacao
+        // ejetada e nao envia mais ordens a este grupo.
+        if (GPS_AICrew.IsPlayerDriving(tank, player))
+        {
+            if (m_aPlayerDriving[index])
+                return;
+
+            m_aPlayerDriving[index] = true;
+            if (m_Controller)
+                m_Controller.RequestVehicleTakeover(groupId);
             return;
+        }
+        m_aPlayerDriving[index] = false;
 
         if (!m_aOrderTimer)
             m_aOrderTimer = new array<float>();
@@ -149,20 +167,6 @@ class GPS_Tanks
     }
 
     //------------------------------------------------------------------------------------------------
-    protected bool IsPlayerInside(IEntity vehicle, IEntity player)
-    {
-        ChimeraCharacter character = ChimeraCharacter.Cast(player);
-        if (!character)
-            return false;
-
-        CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
-        if (!access)
-            return false;
-
-        return access.GetVehicleIn(character) == vehicle;
-    }
-
-    //------------------------------------------------------------------------------------------------
     // Chamado no cliente. Apenas pede o spawn ao servidor.
     bool Spawn(IEntity player)
     {
@@ -178,6 +182,7 @@ class GPS_Tanks
         m_aPositions = new array<vector>();
         m_aOrderTarget = new array<vector>();
         m_aOrderTimer = new array<float>();
+        m_aPlayerDriving = new array<bool>();
 
         if (m_Controller)
             m_Controller.RequestTanksSpawn();
@@ -192,6 +197,14 @@ class GPS_Tanks
         m_aTankIds = tankIds;
         m_aGroupIds = groupIds;
         m_bSpawned = m_aTankIds && m_aTankIds.Count() > 0;
+
+        m_aPlayerDriving = new array<bool>();
+        int count = 0;
+        if (m_aTankIds)
+            count = m_aTankIds.Count();
+        for (int i = 0; i < count; i++)
+            m_aPlayerDriving.Insert(false);
+
         Resolve();
         Update(null, 0);
     }

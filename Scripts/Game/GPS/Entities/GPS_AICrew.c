@@ -131,6 +131,90 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
+    // True se o jogador estiver no compartimento de PILOTO/MOTORISTA do veiculo.
+    // Entrar como passageiro/atirador NAO conta: nesse caso a IA continua
+    // dirigindo normalmente.
+    static bool IsPlayerDriving(IEntity vehicle, IEntity player)
+    {
+        if (!vehicle || !player)
+            return false;
+
+        ChimeraCharacter character = ChimeraCharacter.Cast(player);
+        if (!character)
+            return false;
+
+        CompartmentAccessComponent access = CompartmentAccessComponent.Cast(
+            character.GetCompartmentAccessComponent());
+        if (!access || access.GetVehicleIn(character) != vehicle)
+            return false;
+
+        BaseCompartmentSlot slot = access.GetCompartment();
+        if (!slot)
+            return false;
+
+        return slot.GetType() == ECompartmentType.PILOT;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Chamado no SERVIDOR quando o jogador assume o assento de piloto/motorista.
+    // O motor ejeta o soldado IA, mas nem sempre dispara os callbacks de
+    // compartimento: o agente fica no subgrupo do veiculo sem tarefa (parado
+    // fora) e o waypoint antigo continua ativo. Aqui limpamos as ordens e
+    // reconstruimos o estado do agente para ele voltar a se comportar como
+    // infantaria normal, seguindo o jogador a pe.
+    static void ReleaseVehicleControl(SCR_AIGroup group, IEntity player)
+    {
+        if (!group)
+            return;
+
+        ClearWaypoints(group);
+
+        array<AIAgent> agents = {};
+        group.GetAgents(agents);
+
+        foreach (AIAgent agent : agents)
+        {
+            if (!agent)
+                continue;
+
+            IEntity ent = agent.GetControlledEntity();
+            if (!ent || ent == player)
+                continue;
+
+            SCR_ChimeraCharacter ch = SCR_ChimeraCharacter.Cast(ent);
+            if (!ch)
+                continue;
+            SCR_CharacterControllerComponent chCtrl = SCR_CharacterControllerComponent.Cast(ch.GetCharacterController());
+            if (chCtrl && chCtrl.GetLifeState() == ECharacterLifeState.DEAD)
+                continue;
+
+            // Estado IN_VEHICLE/PILOT obsoleto faria OnAgentAdded registrar o
+            // veiculo de novo e recriar o subgrupo do motorista.
+            SCR_ChimeraAIAgent chimera = SCR_ChimeraAIAgent.Cast(agent);
+            SCR_AIInfoComponent info = null;
+            if (chimera)
+                info = chimera.m_InfoComponent;
+            if (info)
+            {
+                info.RemoveUnitState(EUnitState.IN_VEHICLE);
+                info.RemoveUnitState(EUnitState.PILOT);
+                info.RemoveUnitState(EUnitState.IN_TURRET);
+            }
+
+            // Remove/readd: OnAgentRemoved desfaz o fireteam e o subgrupo do
+            // veiculo, OnAgentAdded devolve o agente ao handler padrao.
+            group.RemoveAgent(agent);
+            group.AddAgent(agent);
+            agent.ActivateAI();
+        }
+
+        if (player)
+            AddFollowWaypoint(group, player);
+
+        Print("GPS CREW: jogador assumiu a direcao; tripulacao IA liberada do veiculo.");
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Cria um grupo de IA no servidor. O grupo e replicado aos clientes.
     static SCR_AIGroup CreateGroup(vector pos, Faction faction)
     {
