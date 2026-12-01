@@ -267,65 +267,17 @@ class GPS_MiniMap
     // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
     void Update(vector pos, float heading, GPS_EnemyRadar radar, GPS_Bots bots, GPS_Helicopters helis, GPS_Tanks tanks)
     {
-        if (!m_bOpen || !m_bReady || !m_wMap)
+        if (!m_bOpen || !m_bReady || !m_wOverlay)
             return;
 
-        // Sem mapa aberto, nao ha terreno/pontos para desenhar.
-        if (!m_bBoundsReady)
-            return;
-
-        // Zoom aplicado direto no MapWidget. SetZoom/ZoomChange do MapEntity
-        // disparam eventos nativos que crasham o jogo (ver cabecalho).
-        // Size()/Offset() tambem sao lidos uma unica vez, quando o mapa
-        // termina de abrir, para nao tocar o singleton a cada tick.
-        if (!m_bZoomSet)
-        {
-            float ppu = m_wMap.PixelPerUnit();
-            if (ppu > 0.0001)
-                m_wMap.SetZoom(GPS_Config.MINIMAP_ZOOM_PPU / ppu);
-
-            m_vMapSize = m_MapEntity.Size();
-            m_vMapOffset = m_MapEntity.Offset();
-            m_bBoundsReady = m_vMapSize[2] > 0;
-            m_bZoomSet = true;
-        }
-
-        CenterOnPlayer(pos);
+        // Sem MapWidget (sem imagem de mapa): nao ha zoom/pan nem terreno.
+        // Os pontos e a seta sao desenhados no overlay por diferenca de posicao
+        // em relacao ao jogador, que fica no centro do quadro.
         DrawEnemies(radar, pos);
         DrawBots(bots, pos);
         DrawHelis(helis, pos);
         DrawTanks(tanks, pos);
         DrawArrow(heading);
-    }
-
-    //------------------------------------------------------------------------------------------------
-    // Centraliza o frame do MapWidget no jogador usando SetOffsetPx.
-    // Mesma formula do WorldToScreenCustom vanilla, com o eixo Y invertido.
-    // GetScreenSize devolve pixels ja escalados por DPI; SetOffsetPx espera
-    // pixels escalados (como no vanilla: PosChange(DPIScale(panX), ...)).
-    protected void CenterOnPlayer(vector pos)
-    {
-        WorkspaceWidget ws = GetGame().GetWorkspace();
-        if (!ws)
-            return;
-
-        float w, h;
-        m_wMap.GetScreenSize(w, h);
-
-        if (!m_bBoundsReady)
-            return;
-
-        vector sz = m_vMapSize;
-        vector off = m_vMapOffset;
-        float zoom = GPS_Config.MINIMAP_ZOOM_PPU;
-
-        float sx = (pos[0] - off[0]) * zoom;
-        float sy = (sz[2] - pos[2] + off[2]) * zoom;
-
-        float panX = ws.DPIUnscale(w) * 0.5 - sx;
-        float panY = ws.DPIUnscale(h) * 0.5 - sy;
-
-        m_wMap.SetOffsetPx({ ws.DPIScale(panX), ws.DPIScale(panY), 0 });
     }
 
     //------------------------------------------------------------------------------------------------
