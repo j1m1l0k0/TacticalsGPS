@@ -126,21 +126,42 @@ class GPS_Bots
         if (!vehicle || !m_aBots || m_aBots.Count() == 0)
             return false;
 
+        int alive = 0;
+        int unknown = 0;
         foreach (IEntity bot : m_aBots)
         {
             if (!bot)
-                return false;
+            {
+                unknown++;
+                continue;
+            }
 
             ChimeraCharacter character = ChimeraCharacter.Cast(bot);
             if (!character)
-                return false;
+            {
+                unknown++;
+                continue;
+            }
+
+            // Soldado morto nao precisa embarcar (senao o helicoptero ficaria
+            // esperando para sempre).
+            SCR_CharacterControllerComponent chCtrl = SCR_CharacterControllerComponent.Cast(character.GetCharacterController());
+            if (chCtrl && chCtrl.GetLifeState() == ECharacterLifeState.DEAD)
+                continue;
+
+            alive++;
 
             CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
             if (!access || access.GetVehicleIn(character) != vehicle)
                 return false;
         }
 
-        return true;
+        if (alive > 0)
+            return true;
+
+        // Nenhum soldado vivo conhecido: espera apenas se ainda ha IDs que a
+        // replicacao nao resolveu. Se todos morreram, nao bloqueia a decolagem.
+        return unknown == 0;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -211,7 +232,9 @@ class GPS_Bots
         if (!group)
             return;
 
+        // Grupo ativo e em prontidao de combate desde o spawn (FIRE_AT_WILL).
         group.ActivateAI();
+        GPS_AICrew.SetCombatReady(group);
 
         RplComponent groupRpl = RplComponent.Cast(group.FindComponent(RplComponent));
         if (groupRpl)

@@ -6,6 +6,10 @@
 // e RocketEjectorMuzzleComponent.ReloadBarrel() só têm efeito no master. O cliente
 // apenas pede o toggle por RPC e recebe de volta o estado para o HUD.
 //
+// A varredura cobre o jogador, a viatura em que ele está e os helicópteros/
+// blindados spawnados pelo mod. Dentro de cada viatura são visitados os filhos,
+// os itens presos em slots (rack de armas/pilones) e os paiós das torres.
+//
 // Nada é feito por frame: o servidor usa um CallLater repetido a cada
 // GPS_Config.AMMO_REFILL_INTERVAL_MS (100 ms = 10 Hz), o mesmo intervalo do GPS.
 //------------------------------------------------------------------------------------------------
@@ -75,7 +79,10 @@ class GPS_InfiniteAmmo
     {
         if (!Replication.IsServer())
             return;
-        if (s_aPlayers.Count() == 0 && s_aVehicles.Count() == 0)
+
+        // A munição infinita só vale enquanto algum jogador a mantiver ligada
+        // (Numpad7). Desligada, as viaturas também param de ser reabastecidas.
+        if (s_aPlayers.Count() == 0)
             return;
 
         PlayerManager pm = GetGame().GetPlayerManager();
@@ -97,10 +104,18 @@ class GPS_InfiniteAmmo
             }
         }
 
-        foreach (IEntity vehicle : s_aVehicles)
+        // Helicópteros e blindados spawnados pelo mod continuam com munição
+        // infinita mesmo quando o jogador está a pé.
+        for (int i = s_aVehicles.Count() - 1; i >= 0; i--)
         {
-            if (vehicle)
-                RefillHierarchy(vehicle);
+            IEntity vehicle = s_aVehicles[i];
+            if (!vehicle)
+            {
+                s_aVehicles.Remove(i);
+                continue;
+            }
+
+            RefillHierarchy(vehicle);
         }
     }
 
@@ -125,18 +140,32 @@ class GPS_InfiniteAmmo
         if (!entity)
             return;
 
-        RefillOnEntity(entity);
+        // Evita visitar a mesma entidade duas vezes (slot + hierarquia) e
+        // reabastecer foguetes em duplicidade.
+        array<IEntity> visited = new array<IEntity>();
+        RefillHierarchyRecursive(entity, visited);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected static void RefillHierarchyRecursive(IEntity entity, array<IEntity> visited)
+    {
+        if (!entity || visited.Find(entity) != -1)
+            return;
+
+        visited.Insert(entity);
+
+        RefillOnEntity(entity, visited);
 
         IEntity child = entity.GetChildren();
         while (child)
         {
-            RefillHierarchy(child);
+            RefillHierarchyRecursive(child, visited);
             child = child.GetSibling();
         }
     }
 
     //------------------------------------------------------------------------------------------------
-    protected static void RefillOnEntity(IEntity entity)
+    protected static void RefillOnEntity(IEntity entity, array<IEntity> visited)
     {
         // Arma solta ou arma equipada em um compartimento/torre.
         BaseWeaponComponent weapon = BaseWeaponComponent.Cast(entity.FindComponent(BaseWeaponComponent));
@@ -163,29 +192,58 @@ class GPS_InfiniteAmmo
         if (rockets)
             RefillRockets(rockets);
 
-        // Carregadores extras dentro do inventário do jogador.
-        InventoryStorageManagerComponent inv = InventoryStorageManagerComponent.Cast(entity.FindComponent(InventoryStorageManagerComponent));
-        if (inv)
+        // Entidades presas em slots (rack de armas, pilones, canhões). Nem
+        // sempre elas aparecem na hierarquia de filhos do veículo.
+        SlotManagerComponent slotManager = SlotManagerComponent.Cast(entity.FindComponent(SlotManagerComponent));
+        if (slotManager)
         {
-            array<IEntity> items = new array<IEntity>();
-            inv.GetItems(items, EStoragePurpose.PURPOSE_ANY);
-            foreach (IEntity item : items)
+            array<EntitySlotInfo> slotInfos = new array<EntitySlotInfo>();
+            slotManager.GetSlotInfos(slotInfos);
+            foreach (EntitySlotInfo slotInfo : slotInfos)
             {
-                if (!item || item == entity)
+                if (!slotInfo)
                     continue;
 
-                BaseMagazineComponent mag = BaseMagazineComponent.Cast(item.FindComponent(BaseMagazineComponent));
-                if (mag)
-                    FillMagazine(mag);
-
-                BaseWeaponComponent itemWeapon = BaseWeaponComponent.Cast(item.FindComponent(BaseWeaponComponent));
-                if (itemWeapon)
-                    RefillWeapon(itemWeapon);
-
-                RocketEjectorMuzzleComponent itemRockets = RocketEjectorMuzzleComponent.Cast(item.FindComponent(RocketEjectorMuzzleComponent));
-                if (itemRockets)
-                    RefillRockets(itemRockets);
+                IEntity attached = slotInfo.GetAttachedEntity();
+                if (attached && attached != entity)
+                    RefillHierarchyRecursive(attached, visited);
             }
+        }
+
+        // Torre: weapon manager e paiol próprio.
+        TurretControllerComponent turret = TurretControllerComponent.Cast(entity.FindComponent(TurretControllerComponent));
+        if (turret)
+        {
+            BaseWeaponManagerComponent turretManager = turret.GetWeaponManager();
+            if (turretManager)
+            {
+                array<BaseWeaponComponent> turretWeapons = new array<BaseWeaponComponent>();
+                turretManager.GetWeapons(turretWeapons);
+                foreach (BaseWeaponComponent turretWeapon : turretWeapons)
+                    RefillWeapon(turretWeapon);
+            }
+
+            RefillInventory(turret.GetInventoryManager(), entity, visited);
+        }
+
+        // Carregadores e armas dentro do inventário (jogador ou viatura).
+        RefillInventory(InventoryStorageManagerComponent.Cast(entity.FindComponent(InventoryStorageManagerComponent)), entity, visited);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected static void RefillInventory(InventoryStorageManagerComponent inv, IEntity owner, array<IEntity> visited)
+    {
+        if (!inv)
+            return;
+
+        array<IEntity> items = new array<IEntity>();
+        inv.GetItems(items, EStoragePurpose.PURPOSE_ANY);
+        foreach (IEntity item : items)
+        {
+            if (!item || item == owner)
+                continue;
+
+            RefillHierarchyRecursive(item, visited);
         }
     }
 
@@ -230,14 +288,22 @@ class GPS_InfiniteAmmo
 
     //------------------------------------------------------------------------------------------------
     // Foguetes não ficam em magazine: cada cano precisa de uma entidade nova.
-    // Mesmo fluxo do reabastecimento vanilla (SCR_VehicleWeaponSupportStationComponent).
+    // Mesmo fluxo do reabastecimento vanilla (SCR_VehicleWeaponSupportStationComponent):
+    // o prefab do foguete vem de SCR_RocketEjectorMuzzleComponent.GetDefaultRocketPrefab().
     protected static void RefillRockets(RocketEjectorMuzzleComponent rockets)
     {
         int barrels = rockets.GetBarrelsCount();
         if (barrels <= 0)
             return;
 
-        ResourceName projectileName = rockets.GetDefaultMagazineOrProjectileName();
+        ResourceName projectileName = "";
+        SCR_RocketEjectorMuzzleComponent scrRockets = SCR_RocketEjectorMuzzleComponent.Cast(rockets);
+        if (scrRockets)
+            projectileName = scrRockets.GetDefaultRocketPrefab();
+
+        // Fallback para lançadores que não usam a classe SCR_ do vanilla.
+        if (projectileName == "")
+            projectileName = rockets.GetDefaultMagazineOrProjectileName();
         if (projectileName == "")
             return;
 

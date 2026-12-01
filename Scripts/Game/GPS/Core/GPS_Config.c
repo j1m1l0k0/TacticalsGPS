@@ -33,6 +33,10 @@ class GPS_Config
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
 
+    // Bots: intervalo (s) entre ordens de embarque enquanto o jogador esta
+    // dentro do veiculo e algum soldado do grupo ainda nao entrou.
+    static const float BOT_BOARD_RETRY = 3.0;
+
     //------------------------------------------------------------------------------------------------
     // COMBUSTÍVEL E ANTIDANO INFINITOS DOS VEÍCULOS (Numpad5)
     //------------------------------------------------------------------------------------------------
@@ -183,6 +187,10 @@ class GPS_Config
     // Tempo (s) que o piloto espera apos o jogador embarcar, para dar tempo
     // de os soldados do grupo entrarem tambem, antes de decolar.
     static const float HELI_TAKEOFF_DELAY = 8.0;
+
+    // Limite (s) que o piloto IA espera os soldados do grupo embarcarem.
+    // Depois disso decola mesmo sem eles (evita helicoptero preso no chao).
+    static const float HELI_BOARD_MAX_WAIT = 25.0;
 
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
     static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";

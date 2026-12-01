@@ -559,7 +559,14 @@ um grupo de IA ligado como subgrupo.
 
 Quando você embarca em um veículo, o cliente detecta a mudança e pede ao
 servidor um waypoint **`GetIn`** para aquele veículo; os soldados entram
-sozinhos. Ao desembarcar, voltam a seguir o jogador.
+sozinhos. A ordem é **reforçada a cada `BOT_BOARD_RETRY` segundos** enquanto
+faltar alguém embarcar, então quem ficou para trás volta a correr para o veículo.
+Ao desembarcar, voltam a seguir o jogador.
+
+No helicóptero o grupo embarca **antes da decolagem** e entra em prontidão de
+combate (`FIRE_AT_WILL`): as torres (armas de porta) são preenchidas primeiro e
+o restante vai para a carga. O piloto IA espera os soldados entrarem por até
+`HELI_BOARD_MAX_WAIT` segundos antes de decolar.
 
 - `GPS_Bots.c` guarda só os `RplId` recebidos do servidor; as posições dos
   pontos verdes vêm das entidades replicadas.
@@ -567,11 +574,13 @@ sozinhos. Ao desembarcar, voltam a seguir o jogador.
   slave via `AddAIToSlaveGroup()`; o waypoint de seguir é
   `Prefabs/AI/Waypoints/AIWaypoint_Follow.et`.
 - O embarque automático usa `Prefabs/AI/Waypoints/AIWaypoint_GetIn.et`
-  (`SCR_BoardingEntityWaypoint`), o mesmo waypoint do comando "embarcar" vanilla.
+  (`SCR_BoardingEntityWaypoint`), o mesmo waypoint do comando "embarcar" vanilla,
+  mais uma mensagem `GetIn` por soldado. O waypoint não é recriado quando já
+  existe para o mesmo veículo, para não reiniciar quem já está entrando.
 - No minimapa e no mapa fullscreen aparecem como **pontos verdes**.
 - Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`,
   `BOT_BOARD_WAYPOINT_PREFAB`, `BOT_COUNT`, `BOT_SPAWN_RADIUS`,
-  `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
+  `BOT_BOARD_RETRY`, `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
 
 O prefab padrão é
 `Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_Rifleman.et` — em
@@ -594,15 +603,16 @@ BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
 - Cada helicóptero recebe um **piloto IA ativo** do modelo correspondente
   (`Character_US_HeliPilot.et` / `Character_USSR_HeliPilot.et`), colocado
   diretamente no assento por `CompartmentAccessComponent.GetInVehicle()`.
-  O piloto **espera**: só decola depois que o jogador embarca, com um atraso de
-  `HELI_TAKEOFF_DELAY` segundos para os soldados do grupo entrarem também. A
-  decolagem é uma ordem enviada ao servidor, que cria um waypoint de movimento
-  para o grupo do piloto.
+  O piloto **espera**: só decola depois que o jogador embarca e os soldados do
+  grupo entram (até `HELI_BOARD_MAX_WAIT` segundos de tolerância), com um atraso
+  de `HELI_TAKEOFF_DELAY` segundos. A decolagem é uma ordem enviada ao servidor,
+  que cria um waypoint de movimento para o grupo do piloto.
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
 - Ajustes em `GPS_Config.c`: `HELI_PREFAB_US`, `HELI_PREFAB_USSR`, `HELI_COUNT`,
   `HELI_SPAWN_RADIUS`, `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB_US`,
-  `HELI_PILOT_PREFAB_USSR`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
+  `HELI_PILOT_PREFAB_USSR`, `HELI_TAKEOFF_DELAY`, `HELI_BOARD_MAX_WAIT`,
+  `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
 
 Troque os prefabs em `GPS_Config.c` se quiser outras variantes (por exemplo
 `UH1H_armed.et` ou `Mi8MT_armed.et`).
@@ -695,12 +705,20 @@ Funcionamento:
   (100 ms = 10 Hz). Só escreve quando a contagem está abaixo do máximo, sem
   trabalho por frame.
 - Foguetes não usam magazine: cada cano vazio recebe uma nova entidade via
-  `ReloadBarrel()`, no mesmo padrão do reabastecimento vanilla.
+  `ReloadBarrel()`, no mesmo padrão do reabastecimento vanilla. O prefab vem de
+  `SCR_RocketEjectorMuzzleComponent.GetDefaultRocketPrefab()` (com fallback para
+  `GetDefaultMagazineOrProjectileName()`), então os pods Hydra-70/S-5 também
+  enchem.
+- A varredura desce a hierarquia do veículo, os itens presos em slots (rack de
+  armas, pilones) e o paiol de cada torre (`TurretControllerComponent`), cobrindo
+  canhões, metralhadoras e pods de foguete.
+- Desligar o Numpad7 interrompe também a recarga dos helicópteros e blindados.
 
 Em partida multiplayer o toggle é por jogador para a munição pessoal, mas as
-viaturas spawnadas pelo mod são recarregadas para todos. A justificativa é a
-mesma dos bots e veículos: Reforger é server-authoritative, então spawnar ou
-alterar munição apenas no cliente não teria efeito.
+viaturas spawnadas pelo mod são recarregadas para todos enquanto o modo estiver
+ligado. A justificativa é a mesma dos bots e veículos: Reforger é
+server-authoritative, então spawnar ou alterar munição apenas no cliente não
+teria efeito.
 
 ---
 

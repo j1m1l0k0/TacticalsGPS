@@ -18,6 +18,7 @@ class GPS_Helicopters
     protected ref array<IEntity> m_aHelis;
     protected ref array<vector> m_aPositions;
     protected ref array<float> m_aBoardedTimer;
+    protected ref array<float> m_aBoardWait;
     protected ref array<bool> m_aFlightStarted;
     protected ref array<bool> m_aPlayerPiloting;
     protected SCR_PlayerController m_Controller;
@@ -52,7 +53,7 @@ class GPS_Helicopters
     }
 
     //------------------------------------------------------------------------------------------------
-    void Update(IEntity player, float dt)
+    void Update(IEntity player, float dt, GPS_Bots bots = null)
     {
         Resolve();
 
@@ -67,7 +68,7 @@ class GPS_Helicopters
                 continue;
 
             m_aPositions.Insert(heli.GetOrigin());
-            UpdateTakeoff(i, heli, player, dt);
+            UpdateTakeoff(i, heli, player, dt, bots);
         }
     }
 
@@ -87,7 +88,7 @@ class GPS_Helicopters
 
     //------------------------------------------------------------------------------------------------
     // So decola depois que o jogador embarca (e a tripulacao tem tempo de entrar).
-    protected void UpdateTakeoff(int index, IEntity heli, IEntity player, float dt)
+    protected void UpdateTakeoff(int index, IEntity heli, IEntity player, float dt, GPS_Bots bots)
     {
         if (index < 0 || index >= m_aFlightStarted.Count())
             return;
@@ -123,7 +124,22 @@ class GPS_Helicopters
         if (!IsPlayerInside(heli, player))
         {
             m_aBoardedTimer[index] = -1;
+            if (index < m_aBoardWait.Count())
+                m_aBoardWait[index] = 0;
             return;
+        }
+
+        // Espera os soldados do grupo entrarem antes de decolar. O limite
+        // HELI_BOARD_MAX_WAIT evita que o helicoptero fique preso no chao
+        // quando algum soldado nao consegue chegar.
+        if (bots && bots.IsSpawned() && !bots.AllBotsInside(heli))
+        {
+            if (index < m_aBoardWait.Count())
+            {
+                m_aBoardWait[index] = m_aBoardWait[index] + dt;
+                if (m_aBoardWait[index] < GPS_Config.HELI_BOARD_MAX_WAIT)
+                    return;
+            }
         }
 
         if (m_aBoardedTimer[index] < 0)
@@ -179,6 +195,7 @@ class GPS_Helicopters
         m_aHelis = new array<IEntity>();
         m_aPositions = new array<vector>();
         m_aBoardedTimer = new array<float>();
+        m_aBoardWait = new array<float>();
         m_aFlightStarted = new array<bool>();
         m_aPlayerPiloting = new array<bool>();
 
@@ -198,6 +215,7 @@ class GPS_Helicopters
 
         // Reinicia os temporizadores de decolagem para a quantidade recebida.
         m_aBoardedTimer = new array<float>();
+        m_aBoardWait = new array<float>();
         m_aFlightStarted = new array<bool>();
         m_aPlayerPiloting = new array<bool>();
         int count = 0;
@@ -206,6 +224,7 @@ class GPS_Helicopters
         for (int i = 0; i < count; i++)
         {
             m_aBoardedTimer.Insert(-1);
+            m_aBoardWait.Insert(0);
             m_aFlightStarted.Insert(false);
             m_aPlayerPiloting.Insert(false);
         }
@@ -309,6 +328,7 @@ class GPS_Helicopters
         m_aHelis = null;
         m_aPositions = null;
         m_aBoardedTimer = null;
+        m_aBoardWait = null;
         m_aFlightStarted = null;
         m_Controller = null;
         m_bSpawned = false;

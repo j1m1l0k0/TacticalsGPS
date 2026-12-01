@@ -36,6 +36,9 @@ modded class SCR_PlayerController
     protected float m_fMiniMapReopen;
     protected float m_fMiniMapDelay;
 
+    // Reforco periodico da ordem de embarque enquanto o jogador esta no veiculo.
+    protected float m_fBotBoardRetry;
+
     // Veiculo em que o jogador estava no tick anterior (embarque automatico).
     protected IEntity m_GPSLastVehicle;
 
@@ -543,7 +546,12 @@ modded class SCR_PlayerController
     // Detecta o embarque/desembarque do jogador e manda o grupo entrar no
     // mesmo veiculo (ou voltar a seguir a pe). Roda no cliente; a ordem e
     // executada no servidor via RPC.
-    protected void UpdateBotBoarding(IEntity player)
+    //
+    // A ordem e repetida a cada GPS_Config.BOT_BOARD_RETRY segundos enquanto o
+    // jogador continuar no veiculo e faltar alguem embarcar. Assim os soldados
+    // que ficaram para tras (ou que perderam a ordem por outro comando) voltam
+    // a correr para o veiculo, inclusive no helicoptero.
+    protected void UpdateBotBoarding(IEntity player, float dt)
     {
         if (!m_GPSBots || !m_GPSBots.IsSpawned())
             return;
@@ -560,14 +568,16 @@ modded class SCR_PlayerController
                 vehicle = access.GetVehicleIn(character);
         }
 
-        if (vehicle == m_GPSLastVehicle)
-            return;
-
         if (!vehicle)
         {
-            m_GPSLastVehicle = null;
-            if (m_GPSBots.GetGroupId().IsValid())
-                RequestBotsFollow();
+            // So pede para voltar a seguir quando o jogador realmente desembarca.
+            if (m_GPSLastVehicle)
+            {
+                m_GPSLastVehicle = null;
+                m_fBotBoardRetry = 0;
+                if (m_GPSBots.GetGroupId().IsValid())
+                    RequestBotsFollow();
+            }
             return;
         }
 
@@ -578,7 +588,16 @@ modded class SCR_PlayerController
         if (m_GPSBots.AllBotsInside(vehicle))
         {
             m_GPSLastVehicle = vehicle;
+            m_fBotBoardRetry = 0;
             return;
+        }
+
+        // Veiculo novo: ordem imediata. Mesmo veiculo: reforca no intervalo.
+        if (vehicle == m_GPSLastVehicle && m_fBotBoardRetry > 0)
+        {
+            m_fBotBoardRetry = m_fBotBoardRetry - dt;
+            if (m_fBotBoardRetry > 0)
+                return;
         }
 
         RplComponent vehicleRpl = RplComponent.Cast(vehicle.FindComponent(RplComponent));
@@ -586,6 +605,7 @@ modded class SCR_PlayerController
             return;
 
         m_GPSLastVehicle = vehicle;
+        m_fBotBoardRetry = GPS_Config.BOT_BOARD_RETRY;
         RequestBotsBoard(vehicleRpl.Id());
     }
 
@@ -627,6 +647,7 @@ modded class SCR_PlayerController
         // O minimapa comeca desligado em qualquer modo (Numpad8 liga).
         m_bMiniMapEnabled = GPS_Config.MINIMAP_DEFAULT_ON;
         m_GPSLastVehicle = null;
+        m_fBotBoardRetry = 0;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
 
@@ -697,11 +718,11 @@ modded class SCR_PlayerController
         if (m_GPSBots)
             m_GPSBots.Update(player);
         if (m_GPSHelicopters)
-            m_GPSHelicopters.Update(player, dt);
+            m_GPSHelicopters.Update(player, dt, m_GPSBots);
         if (m_GPSTanks)
             m_GPSTanks.Update(player, dt);
 
-        UpdateBotBoarding(player);
+        UpdateBotBoarding(player, dt);
 
         PlayerManager pm = GetGame().GetPlayerManager();
         int localId = -1;
@@ -957,6 +978,7 @@ modded class SCR_PlayerController
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 8.0;
         m_GPSLastVehicle = null;
+        m_fBotBoardRetry = 0;
 
     }
 }

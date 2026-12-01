@@ -121,7 +121,12 @@ Scripts/Game/GPS/
    `RocketEjectorMuzzleComponent.ReloadBarrel()` só funcionam no **master**.
    Munição infinita tem que ser recarregada no servidor via RPC; foguetes
    precisam de uma entidade nova por cano (`SpawnEntityPrefab` + `ReloadBarrel`),
-   não de `SetAmmoCount`.
+   não de `SetAmmoCount`. O prefab do foguete vem de
+   `SCR_RocketEjectorMuzzleComponent.GetDefaultRocketPrefab()` (o
+   `GetDefaultMagazineOrProjectileName()` sozinho não resolve nos pods
+   Hydra-70/S-5). Armas de viatura podem estar presas em slots ou no paiol da
+   torre, fora da hierarquia de filhos: percorra `SlotManagerComponent` e
+   `TurretControllerComponent.GetWeaponManager()/GetInventoryManager()`.
 11. A dança (Numpad9) **nunca usa ragdoll** (`RefreshRagdoll(0.0)` não garante
    que o soldado acorde, e ele termina sentado no chão) e **nunca usa emotes,
    gestos ou estilos predefinidos do jogo**. O movimento é gerado por
@@ -143,6 +148,13 @@ Scripts/Game/GPS/
     desligar, chame `EnableDamageHandling(true)` — senão a viatura fica
     invulnerável para sempre. Nunca mexa no damage manager de personagens
     (`SCR_CharacterDamageManagerComponent`).
+14. **Embarque dos bots:** o waypoint `GetIn` sozinho não basta. O cliente
+    reenvia a ordem a cada `BOT_BOARD_RETRY` segundos enquanto faltar alguém
+    embarcar; no servidor `GPS_AICrew.OrderBoard()` **não recria** o waypoint
+    já existente para o mesmo veículo (recriar cancela quem está no meio do
+    caminho) e manda uma mensagem `GetIn` por soldado, preenchendo torres antes
+    da carga. O piloto IA espera até `HELI_BOARD_MAX_WAIT` segundos pelos bots.
+    O grupo entra em `FIRE_AT_WILL` ao embarcar (`SetCombatReady`).
 
 ## Build e validação
 

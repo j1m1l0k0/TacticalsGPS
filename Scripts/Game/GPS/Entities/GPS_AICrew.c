@@ -296,33 +296,153 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
+    // Deixa o grupo em prontidao de combate (abrir fogo a vontade). Chamado
+    // quando os soldados embarcam para nao ficarem passivos dentro do veiculo.
+    static void SetCombatReady(SCR_AIGroup group)
+    {
+        if (!group)
+            return;
+
+        SCR_AIGroupUtilityComponent utility = group.GetGroupUtilityComponent();
+        if (utility)
+            utility.SetCombatMode(EAIGroupCombatMode.FIRE_AT_WILL);
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Waypoint "GetIn" do vanilla (SCR_BoardingEntityWaypoint): faz o grupo
     // embarcar no veiculo informado.
+    //
+    // Pode ser chamado varias vezes: se o waypoint de embarque para o mesmo
+    // veiculo ja existe, ele NAO e recriado (recriar cancelaria o soldado que
+    // ja esta no meio do caminho). Em toda chamada as mensagens individuais
+    // sao reenviadas; a prontidao de combate e aplicada na primeira ordem.
     static bool OrderBoard(SCR_AIGroup group, IEntity vehicle)
     {
         if (!group || !vehicle)
             return false;
 
-        Resource wpRes = Resource.Load(GPS_Config.BOT_BOARD_WAYPOINT_PREFAB);
-        if (!wpRes || !wpRes.IsValid())
-            return false;
+        bool hasBoarding = false;
+        array<AIWaypoint> waypoints = {};
+        group.GetWaypoints(waypoints);
+        foreach (AIWaypoint existing : waypoints)
+        {
+            SCR_BoardingEntityWaypoint boarding = SCR_BoardingEntityWaypoint.Cast(existing);
+            if (boarding && boarding.GetEntity() == vehicle)
+            {
+                hasBoarding = true;
+                break;
+            }
+        }
 
-        ClearWaypoints(group);
+        if (!hasBoarding)
+        {
+            Resource wpRes = Resource.Load(GPS_Config.BOT_BOARD_WAYPOINT_PREFAB);
+            if (!wpRes || !wpRes.IsValid())
+                return false;
 
-        EntitySpawnParams params = new EntitySpawnParams();
-        params.TransformMode = ETransformMode.WORLD;
-        params.Transform[3] = vehicle.GetOrigin();
+            // Prontidao de combate so na primeira ordem de embarque; nos
+            // reforcos o modo escolhido pelo jogador nao e sobrescrito.
+            SetCombatReady(group);
 
-        SCR_BoardingEntityWaypoint wp = SCR_BoardingEntityWaypoint.Cast(
-            GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
-        if (!wp)
-            return false;
+            ClearWaypoints(group);
 
-        wp.SetEntity(vehicle);
-        wp.SetCompletionRadius(6.0);
-        wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
-        group.AddWaypoint(wp);
+            EntitySpawnParams params = new EntitySpawnParams();
+            params.TransformMode = ETransformMode.WORLD;
+            params.Transform[3] = vehicle.GetOrigin();
+
+            SCR_BoardingEntityWaypoint wp = SCR_BoardingEntityWaypoint.Cast(
+                GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
+            if (wp)
+            {
+                wp.SetEntity(vehicle);
+                wp.SetCompletionRadius(6.0);
+                wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
+                group.AddWaypoint(wp);
+            }
+        }
+
+        SendBoardMessages(group, vehicle);
         return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Envia a ordem de embarcar para cada soldado a pe. As torres sao
+    // preenchidas primeiro (atiradores de porta usam as armas do veiculo) e
+    // o restante vai para a carga.
+    protected static void SendBoardMessages(SCR_AIGroup group, IEntity vehicle)
+    {
+        array<AIAgent> agents = {};
+        group.GetAgents(agents);
+
+        int freeTurrets = CountFreeCompartments(vehicle, EAICompartmentType.Turret);
+
+        foreach (AIAgent agent : agents)
+        {
+            if (!agent)
+                continue;
+
+            IEntity ent = agent.GetControlledEntity();
+            if (!ent)
+                continue;
+
+            ChimeraCharacter character = ChimeraCharacter.Cast(ent);
+            if (!character)
+                continue;
+
+            SCR_CharacterControllerComponent chCtrl = SCR_CharacterControllerComponent.Cast(character.GetCharacterController());
+            if (chCtrl && chCtrl.GetLifeState() == ECharacterLifeState.DEAD)
+                continue;
+
+            CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
+            if (access && access.GetVehicleIn(character) == vehicle)
+                continue;
+
+            // Quem ja esta indo para o veiculo nao recebe a ordem de novo: o
+            // reforco existe para recuperar ordens perdidas, nao para reiniciar
+            // o caminho de quem ja esta no meio dele.
+            SCR_ChimeraAIAgent chimera = SCR_ChimeraAIAgent.Cast(agent);
+            if (chimera && chimera.m_UtilityComponent && chimera.m_UtilityComponent.FindActionOfType(SCR_AIGetInVehicle))
+                continue;
+
+            EAICompartmentType compartmentType = EAICompartmentType.Cargo;
+            if (freeTurrets > 0)
+            {
+                compartmentType = EAICompartmentType.Turret;
+                freeTurrets--;
+            }
+
+            AICommunicationComponent comms = agent.GetCommunicationComponent();
+            if (comms)
+                SCR_AIMessageHandling.SendGetInMessage(agent, vehicle, compartmentType, null, comms);
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Conta compartimentos livres do tipo pedido (Pilot/Turret/Cargo).
+    static int CountFreeCompartments(IEntity vehicle, EAICompartmentType wanted)
+    {
+        if (!vehicle)
+            return 0;
+
+        BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(
+            vehicle.FindComponent(BaseCompartmentManagerComponent));
+        if (!mgr)
+            return 0;
+
+        array<BaseCompartmentSlot> compartments = {};
+        mgr.GetCompartments(compartments);
+
+        int count = 0;
+        foreach (BaseCompartmentSlot comp : compartments)
+        {
+            if (!comp || comp.IsReserved() || comp.GetOccupant())
+                continue;
+            if (SCR_AICompartmentHandling.CompartmentClassToType(comp.Type()) != wanted)
+                continue;
+            count++;
+        }
+
+        return count;
     }
 
     //------------------------------------------------------------------------------------------------
