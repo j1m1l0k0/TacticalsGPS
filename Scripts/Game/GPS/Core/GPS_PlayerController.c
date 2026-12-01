@@ -127,6 +127,10 @@ modded class SCR_PlayerController
     // tambem pode ser usado em campanha, ligado por Numpad8.
     protected void TryOpenMiniMap()
     {
+        // Minimapa desativado: evita a abertura do mapa (AV em 0x20 / mapa
+        // indesejado na tela). Apenas o HUD do GPS permanece ativo.
+        return;
+
         if (!m_bGPSReady || !m_GPSMiniMap || m_GPSMiniMap.IsOpen())
             return;
 
