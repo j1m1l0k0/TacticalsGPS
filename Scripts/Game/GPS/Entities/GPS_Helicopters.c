@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Helicopters.c
-// Helicopteros de ataque spawnados pelo jogador e marcados no mapa fullscreen.
+// Helicopteros de ataque spawnados pelo jogador e marcados no mapa/minimapa.
 // Alterna entre o UH-1H gunship (EUA) e o Mi-8MT gunship (URSS).
 //
 // O spawn e as ordens rodam no SERVIDOR (RPC do GPS_PlayerController): IA

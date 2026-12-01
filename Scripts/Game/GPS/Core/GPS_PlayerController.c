@@ -16,6 +16,7 @@ modded class SCR_PlayerController
     protected ref GPS_Georeference m_GPSGeo;
     protected ref GPS_HUD m_GPSHud;
     protected ref GPS_MapMarker m_GPSMarker;
+    protected ref GPS_MiniMap m_GPSMiniMap;
     protected ref GPS_EnemyRadar m_GPSRadar;
     protected ref GPS_Bots m_GPSBots;
     protected ref GPS_Helicopters m_GPSHelicopters;
@@ -27,9 +28,12 @@ modded class SCR_PlayerController
     protected float m_fGPSTimer;
 
     protected bool m_bShowOthers;
+    protected bool m_bMiniMapEnabled;
     protected bool m_bInfiniteAmmo;
     protected bool m_bDanceActive;
     protected float m_fCommandCooldown;
+    protected float m_fMiniMapReopen;
+    protected float m_fMiniMapDelay;
 
     // Veiculo em que o jogador estava no tick anterior (embarque automatico).
     protected IEntity m_GPSLastVehicle;
@@ -74,8 +78,32 @@ modded class SCR_PlayerController
 
         bool menuOpen = GetGame().GetMenuManager().IsAnyMenuOpen();
 
-        // Esconde o HUD quando qualquer menu estiver aberto.
+        // Esconde o HUD e o minimapa quando qualquer menu estiver aberto.
         SetHudVisible(!menuOpen);
+        if (m_GPSMiniMap)
+        {
+            // Se o minimapa foi desligado mas o mapa continua aberto no
+            // singleton, fechamos de verdade: so esconder o widget deixava o
+            // SCR_MapEntity preso com o mapa renderizando na tela.
+            if (!m_bMiniMapEnabled && m_GPSMiniMap.IsOpen())
+                m_GPSMiniMap.Close();
+
+            m_GPSMiniMap.SetVisible(m_bMiniMapEnabled && !menuOpen);
+        }
+
+        // Espera o mapa do jogo inicializar antes de "emprestar" o singleton.
+        if (m_fMiniMapDelay > 0)
+            m_fMiniMapDelay -= timeSlice;
+
+        TryOpenMiniMap();
+
+        // O mapa fullscreen fecha o nosso mapa (e um singleton). Reabre depois.
+        if (m_fMiniMapReopen > 0)
+        {
+            m_fMiniMapReopen -= timeSlice;
+            if (m_fMiniMapReopen <= 0 && !menuOpen)
+                TryOpenMiniMap();
+        }
 
         // Throttle: não faz nada até completar o intervalo.
         m_fGPSTimer += timeSlice;
@@ -89,13 +117,45 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
-    // Atalhos pelo teclado numérico (NumLock ligado):
+    // O MapEntity e um singleton: abrimos o minimapa com um config MINIMAP
+    // sanitizado (sem modulos/componentes) e Ele e fechado quando o mapa
+    // fullscreen abre. Tentamos de novo ate conseguir.
+    //
+    // O zoom e aplicado direto no MapWidget (SetZoom), nunca no SCR_MapEntity
+    // (SetZoom/ZoomChange), que era a causa do AV em 0x20. Por isso o minimapa
+    // tambem pode ser usado em campanha, ligado por Numpad8.
+    protected void TryOpenMiniMap()
+    {
+        if (!m_bGPSReady || !m_GPSMiniMap || m_GPSMiniMap.IsOpen())
+            return;
+
+        if (!m_bMiniMapEnabled)
+            return;
+
+        // Espera o mapa do jogo inicializar antes de "emprestar" o singleton.
+        if (m_fMiniMapDelay > 0)
+            return;
+
+        if (GetGame().GetMenuManager().IsAnyMenuOpen())
+            return;
+
+        // Nao emprestamos o singleton do mapa enquanto o mundo ainda esta
+        // carregando. Com mods adicionais o carregamento demora mais e abrir
+        // nessa janela derrubava o jogo com AV em 0x20.
+        SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
+        if (!mapEntity || mapEntity.GetMapSizeX() <= 0 || mapEntity.GetMapSizeY() <= 0)
+            return;
+
+        m_GPSMiniMap.Open();
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
     //   "/" do numpad = M21 SWS + M61 AP, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores,
     //   Numpad7 = munição infinita (jogador, helicópteros e tanques),
+    //   Numpad8 = liga/desliga o minimapa (inclusive em campanha),
     //   Numpad9 = liga/desliga a dança dos soldados IA.
-    //   (Numpad8 ficou livre: o minimapa foi removido porque emprestar o
-    //   singleton SCR_MapEntity derrubava o jogo com AV em 0x20 — ver AGENTS.md.)
     // Debug.KeyState() nao e alimentado no executavel retail, entao as teclas
     // sao lidas como actions do InputManager (config de input do addon).
     protected void RegisterCommands()
@@ -110,6 +170,7 @@ modded class SCR_PlayerController
         im.AddActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
 
@@ -126,6 +187,7 @@ modded class SCR_PlayerController
         im.RemoveActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
 
@@ -171,6 +233,19 @@ modded class SCR_PlayerController
         else if (actionName == GPS_Config.ACTION_INFINITE_AMMO)
         {
             RequestInfiniteAmmoToggle();
+        }
+        else if (actionName == GPS_Config.ACTION_MINIMAP)
+        {
+            m_bMiniMapEnabled = !m_bMiniMapEnabled;
+            if (m_GPSMiniMap)
+            {
+                // Ao desligar, fecha o mapa no singleton (CloseMap), nao so
+                // esconde o widget — senao o mapa gigante continuava na tela.
+                if (!m_bMiniMapEnabled && m_GPSMiniMap.IsOpen())
+                    m_GPSMiniMap.Close();
+
+                m_GPSMiniMap.SetVisible(m_bMiniMapEnabled && !GetGame().GetMenuManager().IsAnyMenuOpen());
+            }
         }
         else if (actionName == GPS_Config.ACTION_DANCE)
         {
@@ -488,6 +563,7 @@ modded class SCR_PlayerController
 
         m_GPSMarker = new GPS_MapMarker();
         m_GPSHud = new GPS_HUD();
+        m_GPSMiniMap = new GPS_MiniMap();
         m_GPSRadar = new GPS_EnemyRadar();
         m_GPSBots = new GPS_Bots();
         m_GPSHelicopters = new GPS_Helicopters();
@@ -511,6 +587,10 @@ modded class SCR_PlayerController
         m_bInfiniteAmmo = false;
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
+        m_fMiniMapReopen = 0;
+        m_fMiniMapDelay = 8.0;
+        // O minimapa comeca desligado em qualquer modo (Numpad8 liga).
+        m_bMiniMapEnabled = GPS_Config.MINIMAP_DEFAULT_ON;
         m_GPSLastVehicle = null;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);
@@ -630,6 +710,8 @@ modded class SCR_PlayerController
         if (m_GPSMarker && m_GPSMarker.IsActive())
             m_GPSMarker.Update(pos, yaw, GPS_Format.LatLonDMS(lat, lon), localId, m_GPSRadar, m_GPSBots, m_GPSHelicopters, m_GPSTanks);
 
+        if (m_GPSMiniMap)
+            m_GPSMiniMap.Update(pos, yaw, m_GPSRadar, m_GPSBots, m_GPSHelicopters, m_GPSTanks);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -728,6 +810,14 @@ modded class SCR_PlayerController
         if (!m_bGPSReady)
             return;
 
+        // O nosso minimapa tambem dispara o evento global; nao criamos o
+        // marcador laranja dentro dele.
+        if (m_GPSMiniMap && m_GPSMiniMap.IsOwner(config.RootWidgetRef))
+        {
+            m_GPSMiniMap.NotifyOpenComplete();
+            return;
+        }
+
         if (!m_GPSMarker)
             return;
 
@@ -760,6 +850,20 @@ modded class SCR_PlayerController
     {
         if (m_GPSMarker)
             m_GPSMarker.OnMapClose();
+
+        if (!m_bGPSReady || !m_GPSMiniMap || !config)
+            return;
+
+        if (m_GPSMiniMap.IsOwner(config.RootWidgetRef))
+        {
+            // Mapa fullscreen assumiu o singleton.
+            m_GPSMiniMap.MarkExternallyClosed();
+        }
+        else
+        {
+            // Mapa fullscreen fechou: agenda a reabertura do minimapa.
+            m_fMiniMapReopen = 0.8;
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -787,6 +891,12 @@ modded class SCR_PlayerController
             m_GPSMarker = null;
         }
 
+        if (m_GPSMiniMap)
+        {
+            m_GPSMiniMap.Destroy();
+            m_GPSMiniMap = null;
+        }
+
         m_GPSRadar = null;
         m_GPSBots = null;
         m_GPSHelicopters = null;
@@ -804,9 +914,12 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bGPSHasLastPos = false;
         m_bShowOthers = false;
+        m_bMiniMapEnabled = false;
         m_bInfiniteAmmo = false;
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
+        m_fMiniMapReopen = 0;
+        m_fMiniMapDelay = 8.0;
         m_GPSLastVehicle = null;
 
     }

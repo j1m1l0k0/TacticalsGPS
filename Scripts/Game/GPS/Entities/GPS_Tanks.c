@@ -1,6 +1,6 @@
 //------------------------------------------------------------------------------------------------
 // GPS_Tanks.c
-// Blindados spawnados pelo jogador e marcados no mapa fullscreen.
+// Blindados spawnados pelo jogador e marcados no mapa/minimapa.
 //
 // O spawn e as ordens rodam no SERVIDOR (RPC do GPS_PlayerController): IA
 // spawnada no cliente nao e simulada e fica parada.

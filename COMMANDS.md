@@ -5,13 +5,9 @@ InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos são `/` do numpad,
-> `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7` e `Numpad9`. Isso evita conflito com
+> `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
->
-> **Numpad8 está livre**: o minimapa próprio foi removido (emprestar o
-> `SCR_MapEntity` singleton derrubava o jogo com access violation em `0x20`).
-> Use o mapa fullscreen **M** para ver os pontos.
 
 ## Atalhos de teclado
 
@@ -21,8 +17,9 @@ por `AddActionListener()` no script.
 | **Numpad1** | Spawna equipe de bots aliados que seguem o jogador | Pontos verdes |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
-| **Numpad4** | Liga/desliga os outros jogadores (pontos ciano no mapa + lista dentro do HUD) | Pontos ciano |
+| **Numpad4** | Liga/desliga os outros jogadores (pontos ciano no mapa/minimapa + lista dentro do HUD) | Pontos ciano |
 | **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
+| **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) | — |
 | **Numpad9** | Liga/desliga a dança dos soldados IA | — |
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) | Marcador laranja |
 
@@ -31,7 +28,7 @@ aberto e o controlador local. Cada tecla precisa ser solta para disparar de novo
 
 ## Sem atalho (automáticos)
 
-Estes aparecem sozinhos no mapa fullscreen, sem tecla de toggle:
+Estes aparecem sozinhos no minimapa e no mapa fullscreen, sem tecla de toggle:
 
 | Elemento | Cor | Detalhe |
 |---|---|---|
@@ -79,7 +76,7 @@ pontos laranja. Os prefabs são configuráveis em `GPS_Config.c`.
 > Arma Reforger é server-authoritative.
 
 ### Numpad4 — Outros jogadores
-Liga/desliga os pontos ciano dos outros jogadores no mapa **e a
+Liga/desliga os pontos ciano dos outros jogadores no mapa e no minimapa **e a
 lista dentro do HUD** (até 4 jogadores, do mais próximo ao mais distante, com
 nome, distância em metros e rumo relativo: `Nome  123 m  045 N`). O estado é
 invertido a cada pressionamento.
@@ -87,7 +84,7 @@ invertido a cada pressionamento.
 ### Inimigos no HUD
 Sempre ligado (não precisa de tecla): o HUD mostra uma **linha vermelha** com
 a quantidade de NPCs hostis detectados e a distância/rumo do mais próximo
-(`INIMIGOS 3  PROX 87 m  045 N`). No mapa eles são os **pontos
+(`INIMIGOS 3  PROX 87 m  045 N`). No mapa/minimapa eles são os **pontos
 vermelhos**.
 
 ### Numpad7 — Munição infinita
@@ -106,12 +103,18 @@ Foguetes são repostos com `RocketEjectorMuzzleComponent.ReloadBarrel()`.
 > Em multiplayer o toggle é por jogador para a munição pessoal; as viaturas
 > spawnadas pelo mod são recarregadas para todos.
 
-### Numpad8 — (livre / removido)
-O minimapa próprio foi **removido do mod**: abrir um `MapWidget` emprestando o
-singleton `SCR_MapEntity` crashava o jogo (`Access violation ... at 0x20`). A
-tecla Numpad8 não está mais registrada no `chimeraInputCommon.conf` e pode ser
-usada por outro mod. Para ver inimigos/bots/helis/tanques/outros jogadores, abra
-o mapa fullscreen com **M**.
+### Numpad8 — Minimap HUD
+Liga/desliga o minimapa no canto inferior esquerdo (o HUD do GPS fica no
+canto inferior direito, sem sobreposição).
+
+- Começa **desligado** em qualquer modo (campanha inclusive). Numpad8 liga e
+  desliga; ao desligar, o mapa é fechado de verdade no `SCR_MapEntity`
+  (`CloseMap()`), não só escondido — senão o mapa ficava preso na tela.
+
+O bloqueio antigo em campanha foi removido porque o zoom que derrubava o jogo
+era `SCR_MapEntity.SetZoom()`/`ZoomChange()`. O mod usa somente
+`MapWidget.SetZoom()`, que é seguro. A primeira abertura ainda espera 3 s e
+nenhum menu pode estar aberto.
 
 ### Numpad9 — Dança dos soldados IA
 Todos os soldados IA dentro de `DANCE_RADIUS` (500 m) param e dançam em
@@ -130,9 +133,8 @@ Soldados que chegam depois entram na dança automaticamente.
 > só pede o toggle por RPC e recebe o estado para o HUD (`DANCA AI`).
 
 ### M — Mapa fullscreen
-Tecla vanilla do jogo. É aqui que aparecem o marcador laranja do jogador e os
-pontos do mod (inimigos vermelhos, bots verdes, helis amarelos, tanques laranja
-e, com Numpad4, os outros jogadores ciano com nome).
+Tecla vanilla do jogo. Ao abrir o mapa, o minimapa é fechado e reaberto
+automaticamente após o fechamento do menu.
 
 ## Observações
 
@@ -140,8 +142,9 @@ e, com Numpad4, os outros jogadores ciano com nome).
   e nenhum menu estiver aberto.
 - Todo o processamento passa por `GPS_Config.UPDATE_INTERVAL` (0,1 s = 10 Hz),
   sem loop pesado por frame.
-- O HUD (canto inferior direito) e o marcador no mapa `M` continuam funcionando;
-  não há mais minimapa próprio (Numpad8 livre — ver nota acima).
+- O minimapa começa **desligado** em qualquer modo, inclusive campanha
+  (`MINIMAP_DEFAULT_ON = false`); use Numpad8 para ligar e desligar. O HUD
+  (canto inferior direito) e o marcador continuam funcionando.
 
 ## Comandos de build e teste (desenvolvimento)
 

@@ -5,7 +5,7 @@
 // IMPORTANTE: o spawn e as ordens rodam no SERVIDOR (RPC do GPS_PlayerController).
 // Soldados spawnados no cliente nao sao simulados pela IA e ficam parados.
 // O cliente guarda apenas os RplIds recebidos de volta para desenhar os pontos
-// verdes no mapa fullscreen e para pedir ordens (embarcar/seguir).
+// verdes no mapa/minimapa e para pedir ordens (embarcar/seguir).
 //
 // Os bots entram no GRUPO DO JOGADOR (grupo "slave" da faccao) quando existe,
 // para o menu de comandos do vanilla controla-los. Sem grupo, o mod cria um

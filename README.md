@@ -34,7 +34,8 @@ TacticalGPS/
             │   └── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
             ├── UI/
             │   ├── GPS_HUD.c               # HUD procedural (sem .layout)
-            │   └── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
+            │   ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
+            │   └── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
             ├── Entities/
             │   ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
             │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
@@ -53,20 +54,18 @@ TacticalGPS/
 |---|---|
 | **/** (numpad) | Recebe M21 SWS nativo com luneta ARTII, 1x M61 AP na arma e 5 carregadores extras |
 | **Numpad1** | Spawna 4 bots aliados no seu grupo, que obedecem aos comandos do jogo |
-| **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa |
+| **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
-| **Numpad4** | Liga/desliga os outros jogadores: pontos ciano no mapa + lista dentro do HUD (nome, distância, rumo) |
+| **Numpad4** | Liga/desliga os outros jogadores: pontos ciano no mapa/minimapa + lista dentro do HUD (nome, distância, rumo) |
 | **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
+| **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) |
 | **Numpad9** | Liga/desliga a dança dos soldados IA no raio do jogador |
-
-> O **Numpad8 está livre**: o minimapa próprio foi removido porque emprestar o
-> `SCR_MapEntity` (singleton) derrubava o jogo com access violation em `0x20`.
-> Use o mapa fullscreen do jogo com **M** para ver os pontos.
 | **M** | Abre o mapa fullscreen (controle do próprio jogo) |
 
 Os inimigos (pontos vermelhos), os bots aliados (pontos verdes), os helicópteros
 (pontos amarelos) e os tanques (pontos laranja) não têm atalho de toggle: aparecem
-automaticamente no mapa fullscreen.
+automaticamente no minimapa e no mapa fullscreen. Os inimigos também aparecem
+como uma linha vermelha no HUD com a quantidade e o mais próximo.
 
 A dança de Numpad9 é **100% procedural**: não usa emotes, gestos, estilos
 predefinidos nem clipes de animação. Cada soldado recebe frequências, fases e
@@ -103,7 +102,8 @@ abre. Use `Add Existing` e adicione, nesta ordem:
 — já está com os dois caminhos registrados.)
 
 Depois: abra um mundo (Everon ou Arland) e dê **Play**. O HUD aparece no canto
-inferior direito; abra o mapa (`M`) para ver o marcador e os pontos.
+inferior direito (o minimapa, quando ligado pelo Numpad8, usa o canto inferior
+esquerdo); abra o mapa (`M`) para ver o marcador.
 
 ### Jogo (mod local)
 
@@ -223,7 +223,8 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → "/", Numpad1..4, Numpad7, Numpad9 (M21+M61 AP, bots, helis, tanques, outros, munição, dança)
+  ├─ InputManager actions  → "/", Numpad1..4, Numpad7..9 (M21+M61 AP, bots, helis, tanques, outros, munição, minimapa, dança)
+  ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
           └─ TickGPS()
@@ -232,7 +233,8 @@ SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
               ├─ GPS_Format.*  (strings)
               ├─ GPS_EnemyRadar.Update()   (varredura a 0.5 s, posições a 10 Hz)
               ├─ GPS_HUD.Update() + UpdatePlayers()  (só textos que mudaram)
-              └─ GPS_MapMarker.Update()    (se o mapa fullscreen estiver aberto)
+              ├─ GPS_MapMarker.Update()    (se o mapa estiver aberto)
+              └─ GPS_MiniMap.Update()      (se o minimapa estiver aberto)
 ```
 
 ### Classes
@@ -247,7 +249,7 @@ nem imageset. Ajuste `MARKER_ICON_RADIUS`, `MARKER_OUTLINE_WIDTH`,
 ao passar o mouse.
 
 Pressione **Numpad4** para ligar/desligar os **outros jogadores**: pontos ciano
-com o nome de cada um no mapa **e** uma lista dentro do próprio HUD
+com o nome de cada um no mapa/minimapa **e** uma lista dentro do próprio HUD
 (até `HUD_PLAYER_LINES` jogadores, do mais próximo ao mais distante, com nome,
 distância em metros e rumo relativo). O HUD também mostra sempre uma **linha
 vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
@@ -283,6 +285,14 @@ vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
 - `SetShowOthers(bool)` — alternado por Numpad4.
 - `OnMapClose()` — `Recycle()` e limpa referências.
 
+**`GPS_MiniMap`** — minimapa estilo GTA:
+- `Open()` — cria os widgets e "empresta" o `SCR_MapEntity` singleton com um
+  config `MINIMAP` sem módulos nem componentes de UI.
+- `Update()` — zoom e pan aplicados **no `MapWidget`**; a seta e os pontos
+  vermelhos são desenhados num `CanvasWidget` por cima do mapa.
+- `OnGPSMapOpen()` / `OnGPSMapClose()` — o minimapa é fechado quando o mapa
+  fullscreen abre e reaberto automaticamente depois.
+
 **`GPS_EnemyRadar`** — varredura local de NPCs hostis:
 - `TagSystem.GetTagsInRange(..., ETagCategory.NameTag)` a cada 0.5 s.
 - Filtra por `Faction.IsFactionEnemy()` e ignora mortos
@@ -308,9 +318,9 @@ vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
 - `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — `/` do numpad,
-  Numpad1 a Numpad4, Numpad7 e Numpad9 via `AddActionListener()` do
+  Numpad1 a Numpad4, Numpad7, Numpad8 e Numpad9 via `AddActionListener()` do
   InputManager, com cooldown de 0,3 s.
-- `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador,
+- `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
 - `OnGPSMapOpen()` / `OnGPSMapClose()` — assinados via
@@ -360,9 +370,8 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 
 - `.c` em UTF-8 **sem BOM** (BOM gera `quoted string not closed on line 1`).
 - `map` é nome de tipo em EnforceScript; variáveis locais usam `mapEntity`.
-- `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo com
-  `Access violation ... at 0x20` quando o singleton era emprestado para um
-  minimapa próprio — por isso o minimapa foi removido do mod.
+- `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo quando
+  usados no minimapa; substituídos por chamadas diretas no `MapWidget`.
 
 ---
 
@@ -381,6 +390,7 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
   `SetTextVisible()`, `Activate()`
 - `WorkspaceWidget` — `CreateWidget(WidgetType, WidgetFlags, Color, int, Widget)`,
   `DPIScale()`, `DPIUnscale()`
+- `MapWidget` — `SetZoom()`, `PixelPerUnit()`, `SetOffsetPx()`, `GetScreenSize()`
 - `CanvasWidget` — `SetDrawCommands()`, `GetScreenSize()`
 - `FrameSlot` — `SetAnchorMin/Max()`, `SetPos()`, `SetSize()`
 - `TextWidget` — `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
@@ -395,25 +405,69 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 
 ---
 
-## Minimapa próprio — REMOVIDO
+## Minimapa HUD (branch `map`)
 
-O mod **não tem mais minimapa próprio** (o antigo Numpad8). Emprestar o
-`SCR_MapEntity` (singleton) com um config `MINIMAP` para desenhar um minimapa
-por script derrubava o jogo com `Access violation ... at 0x20`, de forma não
-determinística, mesmo aplicando zoom/pan só no `MapWidget`. O `GPS_MiniMap.c`
-foi removido e a tecla **Numpad8 ficou livre**. Para ver os pontos (inimigos
-vermelhos, bots verdes, helis amarelos, tanques laranja, outros jogadores ciano)
-use o **mapa fullscreen do jogo (M)** — o marcador e os pontos continuam sendo
-desenhados lá pelo `GPS_MapMarker.c`.
+Minimapa retangular no canto inferior esquerdo (o HUD fica no canto inferior
+direito, sem sobreposição), estilo da imagem de referência:
+
+- fundo com o **mapa real do mundo** (`MapWidget` alimentado pelo `MapEntity`
+  do jogo, não uma textura estática);
+- seta branca do jogador no centro, girada conforme o rumo;
+- indicador `N`, moldura escura e três barras coloridas na base.
+
+Funcionamento:
+
+- `GPS/UI/GPS_MiniMap.c` cria todos os widgets por script (sem `.layout` e sem GUID).
+- `SCR_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, ...)` reaproveita o
+  config de mapa do GameMode, removendo módulos e componentes de UI para não
+  infiltrar compasso/grade/marcadores no minimapa.
+- `OpenMap()` abre o mapa; depois disso **nunca** chamamos
+  `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` nem
+  `WorldToScreenCustom()`. Essas chamadas disparam eventos nativos que
+  derrubavam o jogo com `Access violation ... at 0x20`.
+- Zoom e pan são aplicados direto no `MapWidget` (`SetZoom()` e
+  `SetOffsetPx()`). A projeção dos inimigos usa só a diferença de posição em
+  relação ao jogador, que fica no centro.
+- O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
+  fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
+- O minimapa pode ser ligado/desligado com **Numpad8**. Ele começa **desligado**
+  em qualquer modo de jogo (inclusive campanha) — assim não abre sozinho um
+  mapa na tela; ao desligar, o mod chama `CloseMap()` de verdade (só esconder o
+  widget deixava o `SCR_MapEntity` preso com o mapa aberto). A primeira abertura
+  espera o atraso configurado para o mapa do jogo inicializar.
+- `Size()`/`Offset()` do mapa são lidos uma única vez, na abertura.
+- Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
+
+Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
+`MINIMAP_BARS_H`, `MINIMAP_ZOOM_PPU` (pixels por metro) e
+`MINIMAP_ARROW_SCALE`.
+
+### Numpad8 — ligar/desligar minimapa
+
+A tecla inverte `m_bMiniMapEnabled` no controlador:
+
+- Começa **desligado** em qualquer modo (campanha inclusive), controlado por
+  `MINIMAP_DEFAULT_ON` em `GPS_Config.c`. Numpad8 liga e desliga; ao desligar o
+  mapa é fechado no singleton (`CloseMap()`), não apenas escondido.
+
+O modo campanha deixou de ser bloqueado porque o zoom perigoso
+(`SCR_MapEntity.SetZoom()`/`ZoomChange()`) foi removido: o minimapa usa apenas
+`MapWidget.SetZoom()`, que não derruba o jogo. A abertura continua respeitando
+o atraso de 3 s e a checagem de menu aberto.
+
+Validação: 0 erros de script e teste de runtime reproduzível com missão
+CombatOps (entidade controlada + minimapa aberto) sem crash por 60 s. A
+conferência visual final (enquadramento e pontos) depende de uma sessão de jogo
+real.
 
 ---
 
 ## NPCs inimigos (pontos vermelhos)
 
 Além dos outros jogadores (ciano, ligados por **Numpad4**), o mod detecta
-soldados NPC hostis e desenha **pontos vermelhos** no mapa fullscreen (`M`) —
-e mostra no HUD a quantidade e a distância/rumo do mais próximo. Não é preciso
-apertar nada: os inimigos aparecem automaticamente.
+soldados NPC hostis e desenha **pontos vermelhos** no minimapa e no mapa
+fullscreen — e mostra no HUD a quantidade e a distância/rumo do mais próximo.
+Não é preciso apertar nada: os inimigos aparecem automaticamente.
 
 Funcionamento:
 
@@ -425,9 +479,11 @@ Funcionamento:
 - A lista de entidades é renovada a cada `ENEMY_SCAN_INTERVAL` (0.5 s) e as
   posições são relidas no tick normal de 10 Hz, sem loop por frame.
 - Pool fixo de `PolygonDrawCommand` (sem criar/destruir comandos a cada tick).
+- No minimapa os pontos são projetados em relação ao jogador, que fica no
+  centro; pontos fora da moldura não são desenhados.
 
 Ajustes em `GPS_Config.c`: `ENEMY_SCAN_RANGE` (350 m), `ENEMY_SCAN_INTERVAL`,
-`MAX_ENEMIES` (32) e `ENEMY_DOT_RADIUS_MAP`.
+`MAX_ENEMIES` (32), `ENEMY_DOT_RADIUS` e `ENEMY_DOT_RADIUS_MAP`.
 
 Limitação: só aparecem inimigos registrados no `TagSystem` na categoria
 `NameTag` (soldados do vanilla). NPCs de mods que não se registrarem nessa
@@ -459,7 +515,7 @@ sozinhos. Ao desembarcar, voltam a seguir o jogador.
   `Prefabs/AI/Waypoints/AIWaypoint_Follow.et`.
 - O embarque automático usa `Prefabs/AI/Waypoints/AIWaypoint_GetIn.et`
   (`SCR_BoardingEntityWaypoint`), o mesmo waypoint do comando "embarcar" vanilla.
-- No mapa fullscreen aparecem como **pontos verdes**.
+- No minimapa e no mapa fullscreen aparecem como **pontos verdes**.
 - Ajustes em `GPS_Config.c`: `BOT_PREFAB`, `BOT_GROUP_PREFAB`,
   `BOT_BOARD_WAYPOINT_PREFAB`, `BOT_COUNT`, `BOT_SPAWN_RADIUS`,
   `BOT_DOT_RADIUS`, `BOT_DOT_RADIUS_MAP`.
@@ -473,7 +529,7 @@ missões com outra facção, ajuste `BOT_PREFAB` para um prefab compatível.
 ## Helicópteros (Numpad2)
 
 Pressione **Numpad2** para spawnar dois **helicópteros de ataque** perto do jogador
-e marcá-los no mapa fullscreen: um **UH-1H gunship HE (EUA)** e um
+e marcá-los no minimapa e no mapa fullscreen: um **UH-1H gunship HE (EUA)** e um
 **Mi-8MT gunship HE (URSS)**. Os nomes dos prefabs seguem a lista oficial da Wiki
 BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
 `Mi8MT_armed_gunship_HE.et`.
@@ -490,7 +546,7 @@ BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
   decolagem é uma ordem enviada ao servidor, que cria um waypoint de movimento
   para o grupo do piloto.
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
-- No mapa fullscreen aparecem como **pontos amarelos**.
+- No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
 - Ajustes em `GPS_Config.c`: `HELI_PREFAB_US`, `HELI_PREFAB_USSR`, `HELI_COUNT`,
   `HELI_SPAWN_RADIUS`, `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB_US`,
   `HELI_PILOT_PREFAB_USSR`, `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
@@ -503,7 +559,7 @@ Troque os prefabs em `GPS_Config.c` se quiser outras variantes (por exemplo
 ## Blindados (Numpad3)
 
 Pressione **Numpad3** para spawnar 3 blindados do vanilla **ao seu redor**
-(**BTR-70**, **BRDM-2** e **M1025**) e marcá-los no mapa fullscreen.
+(**BTR-70**, **BRDM-2** e **M1025**) e marcá-los no minimapa e no mapa fullscreen.
 Cada veículo recebe um **motorista tático**: o soldado IA entra no assento de
 motorista e conduz o blindado atrás de você, parando a `TANK_FOLLOW_DISTANCE`
 metros. Se você entrar no próprio blindado, o motorista não recebe ordem.
@@ -517,7 +573,7 @@ usado pelos helicópteros.
   motorista de cada um; o cliente só acompanha os marcadores e envia a ordem de
   seguir quando você se afasta mais que `TANK_FOLLOW_REFRESH_DISTANCE`.
 - A posição é relida a cada tick, então o marcador acompanha o blindado se ele se mover.
-- No mapa fullscreen aparecem como **pontos laranja**.
+- No minimapa e no mapa fullscreen aparecem como **pontos laranja**.
 - Ajustes em `GPS_Config.c`: `TANK_PREFAB_1/2/3`, `TANK_FACTION_1/2/3`, `TANK_COUNT`,
   `TANK_SPAWN_RADIUS`, `TANK_SPAWN_HEIGHT_OFFSET`, `TANK_DRIVER_PREFAB`,
   `TANK_FOLLOW_DISTANCE`, `TANK_FOLLOW_INTERVAL`, `TANK_FOLLOW_REFRESH_DISTANCE`,
