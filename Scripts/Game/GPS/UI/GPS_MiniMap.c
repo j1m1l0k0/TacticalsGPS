@@ -83,53 +83,15 @@ class GPS_MiniMap
         if (m_bOpen)
             return true;
 
-        m_MapEntity = SCR_MapEntity.GetMapInstance();
-        if (!m_MapEntity)
-            return false;
-
-        BaseGameMode gm = BaseGameMode.Cast(GetGame().GetGameMode());
-        if (!gm)
-            return false;
-
-        SCR_MapConfigComponent cfgComp = SCR_MapConfigComponent.Cast(gm.FindComponent(SCR_MapConfigComponent));
-        if (!cfgComp)
-            return false;
-
-        ResourceName gadgetCfg = cfgComp.GetGadgetMapConfig();
-        if (gadgetCfg == "")
-            return false;
-
+        // Mantemos apenas o quadro/borda do minimapa, sem inserir o mapa
+        // (OpenMap) — evita o AV em 0x20 e o mapa indesejado na tela.
         if (!CreateWidgets())
             return false;
 
-        // Usa as camadas/propriedades reais do mundo (mesmo config do mapa de gadget).
-        MapConfiguration cfg = m_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, gadgetCfg, m_wRoot);
-        if (!cfg)
-            return false;
-
-        cfg.MapEntityMode = EMapEntityMode.MINIMAP;
-
-        // Sem modulos e sem componentes de UI: nao queremos compasso, grade,
-        // marcadores ou layouts de menu dentro do minimapa.
-        //
-        // LEGEND_SCALE NAO pode ser removido: e ele que inicializa a fonte
-        // usada pela regua de escala do MapWidget. Sem essa fonte o engine cai
-        // com access violation em 0x20 ao desenhar a escala ("%0.0f m").
-        cfg.Modules = new array<ref SCR_MapModuleBase>();
-        cfg.Components = new array<ref SCR_MapUIBaseComponent>();
-        cfg.OtherComponents = EMapOtherComponents.LEGEND_SCALE;
-
-        m_MapEntity.OpenMap(cfg);
-
-        // OpenMap desliga a renderizacao do personagem para o mapa fullscreen.
-        // No minimapa o jogador continua vendo o proprio corpo normalmente.
-        PlayerController plc = GetGame().GetPlayerController();
-        if (plc)
-            plc.SetCharacterCameraRenderActive(true);
-
         m_bOpen = true;
-        m_bReady = false;
-        m_bZoomSet = false;
+        m_bReady = true;
+        // Sem mapa aberto: nao ha zoom/limites para calcular.
+        m_bZoomSet = true;
         m_bBoundsReady = false;
         return true;
     }
@@ -327,7 +289,11 @@ class GPS_MiniMap
     // Chamado a cada GPS_Config.UPDATE_INTERVAL pelo controlador.
     void Update(vector pos, float heading, GPS_EnemyRadar radar, GPS_Bots bots, GPS_Helicopters helis, GPS_Tanks tanks)
     {
-        if (!m_bOpen || !m_bReady || !m_MapEntity || !m_wMap)
+        if (!m_bOpen || !m_bReady || !m_wMap)
+            return;
+
+        // Sem mapa aberto, nao ha terreno/pontos para desenhar.
+        if (!m_bBoundsReady)
             return;
 
         // Zoom aplicado direto no MapWidget. SetZoom/ZoomChange do MapEntity
