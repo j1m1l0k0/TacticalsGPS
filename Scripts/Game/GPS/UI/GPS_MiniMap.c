@@ -125,19 +125,8 @@ class GPS_MiniMap
         FrameSlot.SetPos(m_wRoot, 12, -h - 12);
         FrameSlot.SetSize(m_wRoot, w, h);
 
-        // MapWidget: o nome e obrigatorio, o SCR_MapEntity procura "MapWidget".
-        Widget mapWgt = ws.CreateWidget(GameWidgetType.MapWidgetTypeID, WidgetFlags.VISIBLE, new Color(0, 0, 0, 1), 0, m_wRoot);
-        m_wMap = MapWidget.Cast(mapWgt);
-        if (m_wMap)
-        {
-            m_wMap.SetName("MapWidget");
-            FrameSlot.SetAnchorMin(m_wMap, 0, 0);
-            FrameSlot.SetAnchorMax(m_wMap, 0, 0);
-            FrameSlot.SetPos(m_wMap, b, b);
-            FrameSlot.SetSize(m_wMap, mapW, mapH);
-        }
-
-        // Canvas por cima do mapa: seta, moldura e indicador de norte.
+        // Sem MapWidget: nao inserimos o mapa (evita AV em 0x20 e o mapa
+        // indesejado). Mantemos apenas o quadro com borda branca.
         Widget ov = ws.CreateWidget(WidgetType.CanvasWidgetTypeID, WidgetFlags.VISIBLE, new Color(0, 0, 0, 0), 0, m_wRoot);
         m_wOverlay = CanvasWidget.Cast(ov);
         if (m_wOverlay)
@@ -151,19 +140,8 @@ class GPS_MiniMap
             BuildOverlayCommands();
         }
 
-        m_wNorth = CreateText(ws, m_wRoot, "GPS_MiniMap_North", w - 22, b + 2, 18, 16, 13, new Color(1.0, 0.95, 0.85, 1.0));
-        if (m_wNorth)
-            m_wNorth.SetText("N");
-
-        // Barras inferiores (decorativas, como na referencia).
-        int barY = b + mapH + 4;
-        int barH = GPS_Config.MINIMAP_BARS_H;
-        CreateBar(ws, b, barY, 96, barH, new Color(0.62, 0.95, 0.66, 1.0));
-        CreateBar(ws, b + 98, barY, 78, barH, new Color(0.28, 0.72, 0.98, 1.0));
-        CreateBar(ws, b + 178, barY, w - b - 181, barH, new Color(0.98, 0.82, 0.22, 1.0));
-
         m_bShown = true;
-        return m_wMap != null;
+        return m_wRoot != null;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -203,7 +181,7 @@ class GPS_MiniMap
     {
         m_Commands = new array<ref CanvasWidgetCommand>();
 
-        Color borderColor = new Color(0.02, 0.03, 0.02, 1.0);
+        Color borderColor = new Color(1.0, 1.0, 1.0, 1.0);
         m_BorderLines = new array<ref LineDrawCommand>();
         for (int i = 0; i < 4; i++)
         {
