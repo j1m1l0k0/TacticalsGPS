@@ -151,15 +151,18 @@ Workbench):
   -Version 1.0.1 -ChangeNote "correcao do minimapa"
 ```
 
-Parâmetros do script: `-Publish` (liga o upload), `-Version` (obrigatório no
-formato `MAJOR.MINOR.PATCH`), `-ChangeNote`, `-PreviewImage` (padrão
-`thumbnail.png` da raiz) e `-Screenshots` (padrão `screenshots\`).
+Parâmetros do script: `-Publish` (opcional, liga o upload; sem ele o script só
+instala local), `-Version` (usado no upload, formato `MAJOR.MINOR.PATCH`),
+`-ChangeNote`, `-PreviewImage` (padrão `thumbnail.png` da raiz) e
+`-Screenshots` (padrão `screenshots\`).
 
-O upload usa as flags do Workbench `-publishAddon`, `-publishAddonDir`,
-`-publishAddonVersion`, `-publishAddonChangeNote`, `-publishAddonPreviewImage`
-e `-publishAddonScreenshots`. O script confere o `console.log` mais recente e
-exige `Publishing successful`; o exit code do Workbench sozinho não é
-confiável. Requisitos:
+O upload é **best-effort**: se falhar (versão repetida, backend, login), o
+script apenas emite um aviso e termina com o build local já instalado. Ele usa
+`-publishAddon`, `-publishAddonDir`, `-publishAddonVersion`,
+`-publishAddonChangeNote`, `-publishAddonPreviewImage` e
+`-publishAddonScreenshots`, e confere o `console.log` mais recente exigindo
+`Publishing successful`; o exit code do Workbench sozinho não é confiável.
+Requisitos:
 
 - Workbench logado e Game Identity vinculada ao Bohemia Account;
 - o addon já precisa existir no Workshop: a **primeira** publicação é feita
