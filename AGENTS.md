@@ -12,7 +12,8 @@ verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
 tanques e atalhos de teclado para equipar um M21 SWS nativo (com luneta ARTII e
 munição M61 AP) pela tecla "/" do numpad, spawnar bots, spawnar
 helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
-infinita (jogador, helicópteros e tanques) pelo Numpad7, ligar/desligar o
+infinita (jogador, helicópteros e tanques) pelo Numpad7, combustível e antidano
+infinitos das viaturas pelo Numpad5, ligar/desligar o
 minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança dos
 soldados IA pelo Numpad9.
 
@@ -23,6 +24,7 @@ Restrições de produto:
 - Nada de loop pesado por frame: todo o trabalho passa por
   `GPS_Config.UPDATE_INTERVAL` (0.1 s = 10 Hz). A munição infinita usa um
   `CallLater` repetido no servidor com `GPS_Config.AMMO_REFILL_INTERVAL_MS`
+  (100 ms) e a proteção de veículos com `GPS_Config.VEHICLE_PROTECT_INTERVAL_MS`
   (100 ms), no mesmo intervalo.
 - Documentação em PT-BR e **sem caminhos absolutos** no `README.md`.
 
@@ -30,12 +32,13 @@ Restrições de produto:
 
 ```
 Configs/System/
-├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..4 e Numpad7..9 (override pelo GUID vanilla)
+├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..5 e Numpad7..9 (override pelo GUID vanilla)
 └── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
 │   ├── GPS_Config.c            # constantes e calibração
 │   ├── GPS_InfiniteAmmo.c      # munição infinita no servidor (Numpad7)
+│   ├── GPS_VehicleProtection.c # combustível + antidano infinitos (Numpad5)
 │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
 ├── Geo/
 │   └── GPS_Geo.c               # mundo <-> lat/lon + formatação
@@ -131,6 +134,15 @@ Scripts/Game/GPS/
     `OtherComponents` deixa a fonte nula e o engine cai com access violation
     em `0x20` ao desenhar a escala (leitura de `[MapWidget+0x190]` no
     `MapWidget::vfunc[35]`). Mantenha `LEGEND_SCALE` no minimapa.
+13. **Combustível/antidano (Numpad5):** `BaseFuelNode.SetFuel()` e
+    `DamageManagerComponent.EnableDamageHandling()` só funcionam no **master**,
+    então a proteção é aplicada no servidor via RPC (`GPS_VehicleProtection`).
+    `EnableDamageHandling(false)` é o **mesmo recurso da proteção de spawn do
+    vanilla** (`SCR_SpawnProtectionComponent`) e é o jeito suportado de deixar
+    uma viatura imune (tiros, explosões, colisão e fogo). Ao desembarcar ou
+    desligar, chame `EnableDamageHandling(true)` — senão a viatura fica
+    invulnerável para sempre. Nunca mexa no damage manager de personagens
+    (`SCR_CharacterDamageManagerComponent`).
 
 ## Build e validação
 
@@ -194,6 +206,8 @@ Ao testar, verificar:
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
 - linha vermelha no HUD com `INIMIGOS n  PROX ...` quando há NPC hostil perto;
 - "/" do numpad entrega o M21; Numpad4 alterna pontos ciano e a lista no HUD (NumLock ligado);
+  Numpad5 liga o combustível/antidano infinitos (título do HUD muda para `VEIC INF`,
+  tanque cheio e viatura imune a tiros/colisão);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
   Numpad8 liga/desliga o minimapa (começa desligado em qualquer modo, `MINIMAP_DEFAULT_ON`);
   Numpad9 liga/desliga a dança (título muda para `DANCA AI`).

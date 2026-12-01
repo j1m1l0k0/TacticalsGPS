@@ -30,6 +30,7 @@ modded class SCR_PlayerController
     protected bool m_bShowOthers;
     protected bool m_bMiniMapEnabled;
     protected bool m_bInfiniteAmmo;
+    protected bool m_bVehicleProtect;
     protected bool m_bDanceActive;
     protected float m_fCommandCooldown;
     protected float m_fMiniMapReopen;
@@ -153,6 +154,7 @@ modded class SCR_PlayerController
     // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
     //   "/" do numpad = M21 SWS + M61 AP, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores,
+    //   Numpad5 = combustível e antidano infinitos das viaturas,
     //   Numpad7 = munição infinita (jogador, helicópteros e tanques),
     //   Numpad8 = liga/desliga o minimapa (inclusive em campanha),
     //   Numpad9 = liga/desliga a dança dos soldados IA.
@@ -170,6 +172,7 @@ modded class SCR_PlayerController
         im.AddActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
+        im.AddActionListener(GPS_Config.ACTION_VEHICLE_PROTECT, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
         im.AddActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
@@ -187,6 +190,7 @@ modded class SCR_PlayerController
         im.RemoveActionListener(GPS_Config.ACTION_TANKS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_OTHERS, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_INFINITE_AMMO, EActionTrigger.DOWN, OnGPSAction);
+        im.RemoveActionListener(GPS_Config.ACTION_VEHICLE_PROTECT, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_MINIMAP, EActionTrigger.DOWN, OnGPSAction);
         im.RemoveActionListener(GPS_Config.ACTION_DANCE, EActionTrigger.DOWN, OnGPSAction);
     }
@@ -233,6 +237,10 @@ modded class SCR_PlayerController
         else if (actionName == GPS_Config.ACTION_INFINITE_AMMO)
         {
             RequestInfiniteAmmoToggle();
+        }
+        else if (actionName == GPS_Config.ACTION_VEHICLE_PROTECT)
+        {
+            RequestVehicleProtectToggle();
         }
         else if (actionName == GPS_Config.ACTION_MINIMAP)
         {
@@ -314,6 +322,12 @@ modded class SCR_PlayerController
     void RequestInfiniteAmmoToggle()
     {
         Rpc(RPC_GPS_ToggleInfiniteAmmo);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    void RequestVehicleProtectToggle()
+    {
+        Rpc(RPC_GPS_ToggleVehicleProtect);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -487,6 +501,26 @@ modded class SCR_PlayerController
 
     //------------------------------------------------------------------------------------------------
     [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_ToggleVehicleProtect()
+    {
+        if (!Replication.IsServer())
+            return;
+
+        bool enabled = GPS_VehicleProtection.ToggleForPlayer(GetPlayerId());
+        Rpc(RPC_GPS_VehicleProtectState, enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+    protected void RPC_GPS_VehicleProtectState(bool enabled)
+    {
+        m_bVehicleProtect = enabled;
+        if (m_GPSHud)
+            m_GPSHud.SetVehicleProtect(enabled);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
     protected void RPC_GPS_ToggleDance()
     {
         if (!Replication.IsServer())
@@ -585,6 +619,7 @@ modded class SCR_PlayerController
         m_fGPSTimer = 0;
         m_bShowOthers = false;
         m_bInfiniteAmmo = false;
+        m_bVehicleProtect = false;
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
@@ -916,6 +951,7 @@ modded class SCR_PlayerController
         m_bShowOthers = false;
         m_bMiniMapEnabled = false;
         m_bInfiniteAmmo = false;
+        m_bVehicleProtect = false;
         m_bDanceActive = false;
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;

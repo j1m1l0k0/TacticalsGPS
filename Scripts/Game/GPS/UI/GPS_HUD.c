@@ -28,6 +28,7 @@ class GPS_HUD
 
     protected bool m_bInfiniteAmmo;
     protected bool m_bDance;
+    protected bool m_bVehicleProtect;
 
     //------------------------------------------------------------------------------------------------
     bool IsCreated()
@@ -194,30 +195,72 @@ class GPS_HUD
     }
 
     //------------------------------------------------------------------------------------------------
+    // Indicador de combustível/antidano infinitos dos veículos (Numpad5).
+    void SetVehicleProtect(bool enabled)
+    {
+        m_bVehicleProtect = enabled;
+        RefreshTitle();
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Monta o título com os modos ativos. Um modo sozinho mantém o nome longo
+    // original ("MUN INFINITA", "DANCA AI", "VEIC INF"); combinados, usa as
+    // siglas separadas por " + ".
     protected void RefreshTitle()
     {
         if (!m_wTitle)
             return;
 
-        if (m_bInfiniteAmmo && m_bDance)
-        {
-            m_wTitle.SetText("GPS TATICO  //  MUN INF + DANCA");
-            return;
-        }
-
+        int modes = 0;
         if (m_bInfiniteAmmo)
-        {
-            m_wTitle.SetText("GPS TATICO  //  MUN INFINITA");
-            return;
-        }
-
+            modes++;
         if (m_bDance)
+            modes++;
+        if (m_bVehicleProtect)
+            modes++;
+
+        if (modes == 0)
         {
-            m_wTitle.SetText("GPS TATICO  //  DANCA AI");
+            m_wTitle.SetText("GPS TATICO  //  FIX 3D");
             return;
         }
 
-        m_wTitle.SetText("GPS TATICO  //  FIX 3D");
+        if (modes == 1)
+        {
+            if (m_bInfiniteAmmo)
+            {
+                m_wTitle.SetText("GPS TATICO  //  MUN INFINITA");
+                return;
+            }
+
+            if (m_bDance)
+            {
+                m_wTitle.SetText("GPS TATICO  //  DANCA AI");
+                return;
+            }
+
+            m_wTitle.SetText("GPS TATICO  //  VEIC INF");
+            return;
+        }
+
+        // Combinados, usa siglas curtas para caber nos 320 px do título.
+        string suffix = "";
+        if (m_bInfiniteAmmo)
+            suffix = "MUN";
+        if (m_bDance)
+            suffix = AppendMode(suffix, "DANCA");
+        if (m_bVehicleProtect)
+            suffix = AppendMode(suffix, "VEIC");
+
+        m_wTitle.SetText("GPS TATICO  //  " + suffix);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    protected string AppendMode(string suffix, string mode)
+    {
+        if (suffix == "")
+            return mode;
+        return suffix + " + " + mode;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -244,5 +287,6 @@ class GPS_HUD
         m_sLastEnemy = "";
         m_bInfiniteAmmo = false;
         m_bDance = false;
+        m_bVehicleProtect = false;
     }
 }

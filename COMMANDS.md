@@ -5,7 +5,7 @@ InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
 > **Use o teclado numérico com NumLock ligado.** Os comandos são `/` do numpad,
-> `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
+> `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad5`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
 
@@ -18,6 +18,7 @@ por `AddActionListener()` no script.
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
 | **Numpad4** | Liga/desliga os outros jogadores (pontos ciano no mapa/minimapa + lista dentro do HUD) | Pontos ciano |
+| **Numpad5** | Liga/desliga combustível infinito + antidano infinito na viatura em que você está e nas spawnadas | — |
 | **Numpad7** | Liga/desliga munição infinita (você, helicópteros e blindados) | — |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) | — |
 | **Numpad9** | Liga/desliga a dança dos soldados IA | — |
@@ -86,6 +87,29 @@ Sempre ligado (não precisa de tecla): o HUD mostra uma **linha vermelha** com
 a quantidade de NPCs hostis detectados e a distância/rumo do mais próximo
 (`INIMIGOS 3  PROX 87 m  045 N`). No mapa/minimapa eles são os **pontos
 vermelhos**.
+
+### Numpad5 — Combustível e antidano infinitos
+Liga/desliga **combustível infinito** e **antidano infinito** para:
+
+- **qualquer viatura em que você esteja** — carro, blindado, helicóptero ou
+  barco (vanilla ou de outros mods);
+- **helicópteros** (Numpad2);
+- **blindados** (Numpad3).
+
+O título do HUD mostra `VEIC INF` (ou combina com os outros modos, ex.:
+`MUN + VEIC`). O trabalho roda no **servidor** a cada 100 ms
+(`GPS_Config.VEHICLE_PROTECT_INTERVAL_MS`), porque os setters de combustível e
+de dano só funcionam no master. O cliente só envia o toggle por RPC.
+
+- **Combustível:** enche os `BaseFuelNode` de cada `FuelManagerComponent` da
+  viatura; só reescreve quando o tanque realmente baixou.
+- **Antidano:** `DamageManagerComponent.EnableDamageHandling(false)` na viatura
+  e nas peças com damage manager próprio (rotores, torres) — o mesmo recurso da
+  proteção de spawn do vanilla. A viatura fica imune a tiros, explosões,
+  colisão e fogo; personagens não são afetados.
+- Ao **desembarcar** (ou desligar), a proteção é desfeita e o dano volta ao
+  normal. Quem está dentro continua com o damage manager do próprio personagem:
+  um dano de colisão ou explosão forte ainda pode ferir os ocupantes.
 
 ### Numpad7 — Munição infinita
 Liga/desliga munição infinita para:

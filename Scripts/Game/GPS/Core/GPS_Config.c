@@ -26,11 +26,22 @@ class GPS_Config
     static const string ACTION_TANKS = "GPS_Tanks";
     static const string ACTION_OTHERS = "GPS_Others";
     static const string ACTION_INFINITE_AMMO = "GPS_InfiniteAmmo";
+    static const string ACTION_VEHICLE_PROTECT = "GPS_VehicleProtect";
     static const string ACTION_MINIMAP = "GPS_MiniMap";
     static const string ACTION_DANCE = "GPS_Dance";
 
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
+
+    //------------------------------------------------------------------------------------------------
+    // COMBUSTÍVEL E ANTIDANO INFINITOS DOS VEÍCULOS (Numpad5)
+    //------------------------------------------------------------------------------------------------
+    // O servidor reaplica a proteção a 10 Hz, mas só toca no tanque quando ele
+    // realmente baixou (evita replicar o mesmo valor toda hora).
+    static const int VEHICLE_PROTECT_INTERVAL_MS = 100;
+
+    // Folga em litros: abaixo disso o tanque é considerado cheio.
+    static const float VEHICLE_FUEL_EPSILON = 0.5;
 
     // O minimapa começa DESLIGADO em qualquer modo de jogo (o mapa gigante no
     // meio da tela incomodava). Numpad8 liga/desliga durante a partida.

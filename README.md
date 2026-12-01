@@ -4,6 +4,8 @@ GPS tático em **Enforce Script** que mostra no HUD (canto inferior direito) a
 posição do jogador como latitude/longitude (decimal e DMS), grid de 100 m,
 altitude, rumo e velocidade — além da lista dos outros jogadores (Numpad4) e da
 linha de inimigos detectados. No mapa, o marcador laranja acompanha a posição.
+Os atalhos do teclado numérico também spawnam bots/veículos e ligam munição,
+combustível e antidano infinitos.
 
 Não depende de prefabs, `.layout`, GUIDs de UI ou GameMode customizado: o mod
 entra em qualquer partida ao ser carregado.
@@ -21,7 +23,7 @@ TacticalGPS/
 ├── COMMANDS.md
 ├── Configs/
 │   └── System/
-│       ├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..4 e Numpad7..9
+│       ├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..5 e Numpad7..9
 │       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
@@ -29,6 +31,7 @@ TacticalGPS/
             ├── Core/
             │   ├── GPS_Config.c            # constantes e calibração
             │   ├── GPS_InfiniteAmmo.c      # munição infinita no servidor (Numpad7)
+            │   ├── GPS_VehicleProtection.c # combustível + antidano infinitos (Numpad5)
             │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
             ├── Geo/
             │   └── GPS_Geo.c               # conversão mundo <-> lat/lon + formatação
@@ -57,6 +60,7 @@ TacticalGPS/
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores: pontos ciano no mapa/minimapa + lista dentro do HUD (nome, distância, rumo) |
+| **Numpad5** | Liga/desliga combustível infinito e antidano infinito na viatura em que você está (carro, blindado, helicóptero ou barco) e nos helicópteros/blindados spawnados |
 | **Numpad7** | Liga/desliga munição infinita (jogador, helicópteros e blindados) |
 | **Numpad8** | Liga/desliga o minimapa HUD (também em campanha) |
 | **Numpad9** | Liga/desliga a dança dos soldados IA no raio do jogador |
@@ -75,7 +79,7 @@ Ninguém repete o movimento do outro. Apertar Numpad9 de novo devolve todos ao
 comportamento normal.
 
 Use o **teclado numérico com NumLock ligado**; os comandos são `/` do numpad,
-`Numpad1` a `Numpad4` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,
+`Numpad1` a `Numpad5` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,
 definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
 `CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
 `Debug.KeyState()` não reporta teclas no executável retail do jogo.
@@ -244,7 +248,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → "/", Numpad1..4, Numpad7..9 (M21+M61 AP, bots, helis, tanques, outros, munição, minimapa, dança)
+  ├─ InputManager actions  → "/", Numpad1..5, Numpad7..9 (M21+M61 AP, bots, helis, tanques, outros, veículo, munição, minimapa, dança)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -336,10 +340,23 @@ vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
   helicópteros/blindados spawnados pelo mod; foguetes são repostos com
   `RocketEjectorMuzzleComponent.ReloadBarrel()`.
 
+**`GPS_VehicleProtection`** — atalho Numpad5:
+- O cliente pede o toggle por RPC; o servidor aplica (setters de combustível e
+  de dano só têm efeito no master).
+- Combustível infinito: enche os `BaseFuelNode` de cada `FuelManagerComponent`
+  da viatura (só toca no tanque quando ele realmente baixou, para não replicar
+  o mesmo valor a cada tick).
+- Antidano infinito: `DamageManagerComponent.EnableDamageHandling(false)` nas
+  peças da viatura — o mesmo recurso da proteção de spawn do vanilla. Ao
+  desembarcar ou desligar, o dano volta a ser processado.
+- Cobre qualquer viatura em que o jogador esteja (carro, blindado, helicóptero
+  ou barco) e também os helicópteros/blindados spawnados pelo mod.
+- `CallLater` repetido a cada `GPS_Config.VEHICLE_PROTECT_INTERVAL_MS` (100 ms).
+
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
 - `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — `/` do numpad,
-  Numpad1 a Numpad4, Numpad7, Numpad8 e Numpad9 via `AddActionListener()` do
+  Numpad1 a Numpad5, Numpad7, Numpad8 e Numpad9 via `AddActionListener()` do
   InputManager, com cooldown de 0,3 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
@@ -393,6 +410,15 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 - `map` é nome de tipo em EnforceScript; variáveis locais usam `mapEntity`.
 - `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()` derrubavam o jogo quando
   usados no minimapa; substituídos por chamadas diretas no `MapWidget`.
+- `EnableDamageHandling()`/`SetFuel()` só funcionam no master: a proteção de
+  veículos passou a rodar no servidor por RPC e o tick usa `CallLater` a 10 Hz.
+- `ActionRefs` do `chimeraInputCommon.conf` não usa vírgulas: cada nome fica em
+  uma linha, senão o `ActionManager` tenta registrar `,` como action.
+
+Teste de runtime com instrumentação temporária (build isolado em staging):
+liga Numpad5, spawn 3 blindados, tanques drenados para ~30% e reenchidos a 100%
+em ~6 s, `EnableDamageHandling(false)` nos 3 e `EnableDamageHandling(true)`
+ao desligar. Sem `crash.log` e nenhum `SCRIPT (E)` do mod.
 
 ---
 
@@ -423,6 +449,12 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 - `Resource.Load()`, `GetGame().SpawnEntityPrefab()`,
   `InventoryStorageManagerComponent`, `EquipedWeaponStorageComponent`,
   `BaseMagazineComponent.SetAmmoCount()`
+- `FuelManagerComponent` — `GetFuelNodesList()`, `GetTotalFuel()`,
+  `GetTotalMaxFuel()`; `BaseFuelNode` — `GetMaxFuel()`, `GetFuel()`, `SetFuel()`
+  (todos os setters só no master)
+- `DamageManagerComponent` — `IsDamageHandlingEnabled()`,
+  `EnableDamageHandling()` (só no master; mesmo recurso do spawn protection)
+- `CompartmentAccessComponent` — `GetVehicleIn()`; `IEntity.IsDeleted()`
 
 ---
 
@@ -669,3 +701,44 @@ Em partida multiplayer o toggle é por jogador para a munição pessoal, mas as
 viaturas spawnadas pelo mod são recarregadas para todos. A justificativa é a
 mesma dos bots e veículos: Reforger é server-authoritative, então spawnar ou
 alterar munição apenas no cliente não teria efeito.
+
+---
+
+## Combustível e antidano infinitos (Numpad5)
+
+Pressione **Numpad5** para ligar ou desligar o **combustível infinito** e o
+**antidano infinito** das viaturas. O estado aparece no título do HUD junto com
+os outros modos (`GPS TATICO // VEIC INF`; combinado fica `MUN + VEIC`, por exemplo).
+
+Cobre:
+
+- **qualquer viatura em que você esteja** — carro, blindado, helicóptero ou
+  barco, inclusive as do vanilla e as de outros mods;
+- **helicópteros** spawnados por Numpad2;
+- **blindados** spawnados por Numpad3.
+
+Funcionamento:
+
+- `GPS_VehicleProtection.c` roda no **servidor**: `BaseFuelNode.SetFuel()` e
+  `DamageManagerComponent.EnableDamageHandling()` só têm efeito no master.
+- Combustível: cada `BaseFuelNode` dos `FuelManagerComponent` da viatura volta
+  ao máximo; só é reescrito quando o tanque realmente baixou, para não replicar
+  o mesmo valor a cada tick.
+- Antidano: `EnableDamageHandling(false)` na viatura e nas peças com damage
+  manager próprio (rotores, torres) — é o **mesmo recurso da proteção de spawn
+  do vanilla** (`SCR_SpawnProtectionComponent`), então a viatura fica imune a
+  tiros, explosões, colisão e fogo. Personagens nunca são afetados.
+- Ao desembarcar (ou desligar), a proteção é desfeita e o dano volta a ser
+  processado normalmente.
+- Um `CallLater` repetido reaplica a cada
+  `GPS_Config.VEHICLE_PROTECT_INTERVAL_MS` (100 ms = 10 Hz).
+
+Limitações:
+
+- O antidano é da **viatura**. Quem está dentro continua com o damage manager do
+  próprio personagem: um dano de colisão ou explosão forte ainda pode ferir os
+  ocupantes, mesmo com o veículo imune.
+- Viaturas spawnadas pelo mod ficam protegidas para todos os jogadores enquanto
+  a proteção de quem ligou estiver ativa (mesma lógica da munição infinita).
+- A proteção é desfeita quando você **desembarca** da viatura; as spawnadas pelo
+  mod continuam protegidas enquanto o modo estiver ligado.

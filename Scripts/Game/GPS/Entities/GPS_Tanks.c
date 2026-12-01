@@ -275,6 +275,9 @@ class GPS_Tanks
             // Munição infinita (Numpad7) também vale para este blindado.
             GPS_InfiniteAmmo.TrackVehicle(tank);
 
+            // Combustível/antidano infinitos (Numpad5) também.
+            GPS_VehicleProtection.TrackVehicle(tank);
+
             // Motorista tatico no assento. O waypoint de seguir e emitido
             // pelo cliente quando o jogador se afastar.
             SCR_AIGroup crewGroup;
