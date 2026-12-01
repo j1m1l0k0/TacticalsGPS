@@ -139,8 +139,29 @@ Para carregar: habilite **TacticalGPS** nos addons do cenário/missão, ou inici
 com `-addons TacticalGPS`. O jogo lê `...\My Games\ArmaReforger\addons` por
 padrão; `-addonsDir` só é preciso para outro diretório. Valido com
 `ArmaReforgerSteam.exe -addons TacticalGPS`: log mostra `Loaded addons` com o
-`TacticalGPS` e **0 erros de script**. Para distribuir na Workshop, use
-`Addon Manager → Publish` na GUI.
+`TacticalGPS` e **0 erros de script**.
+
+Para publicar no Workshop por linha de comando (upload automático), rode o
+Workbench com as flags de publicação — ele empacota, envia e devolve
+`Publishing successful` no `console.log`:
+
+```powershell
+$exe = "<diretorio das ferramentas>/Workbench/ArmaReforgerWorkbenchSteamDiag.exe"
+& $exe `
+  -gproj "addon.gproj" `
+  -addonsDir "<diretorio do jogo>/addons" `
+  -wbModule=ResourceManager `
+  -publishAddon `
+  -publishAddonDir "publish" `
+  -publishAddonVersion "1.0.1" `
+  -publishAddonChangeNote "correcao do minimapa" `
+  -publishAddonPreviewImage "thumbnail.png"
+```
+
+> Requisitos: Workbench logado com Game Identity vinculada ao Bohemia Account e
+> o addon já criado no Workshop (a primeira publicação é feita uma vez pela GUI,
+> em `Workbench > Publish Project`). Versões também podem vir de
+> `-publishAddonChangeNoteFile` e screenshots de `-publishAddonScreenshots`.
 
 ### Build headless (CI / validação de scripts)
 

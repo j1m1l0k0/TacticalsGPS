@@ -111,9 +111,13 @@ class GPS_MiniMap
 
         // Sem modulos e sem componentes de UI: nao queremos compasso, grade,
         // marcadores ou layouts de menu dentro do minimapa.
+        //
+        // LEGEND_SCALE NAO pode ser removido: e ele que inicializa a fonte
+        // usada pela regua de escala do MapWidget. Sem essa fonte o engine cai
+        // com access violation em 0x20 ao desenhar a escala ("%0.0f m").
         cfg.Modules = new array<ref SCR_MapModuleBase>();
         cfg.Components = new array<ref SCR_MapUIBaseComponent>();
-        cfg.OtherComponents = 0;
+        cfg.OtherComponents = EMapOtherComponents.LEGEND_SCALE;
 
         m_MapEntity.OpenMap(cfg);
 

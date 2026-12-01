@@ -125,6 +125,12 @@ Scripts/Game/GPS/
    `Math.Sin`/`Math.Cos` com parâmetros sorteados por soldado e aplicado como
    entrada ao `CharacterController`. Chame `SetUnconscious(false)` ao
    iniciar/parar.
+12. **Minimapa/MapWidget:** o `MapWidget` criado por script precisa do flag
+    `EMapOtherComponents.LEGEND_SCALE` no `MapConfiguration`. É ele que
+    inicializa a fonte usada pela régua de escala (`%0.0f m`). Zerar
+    `OtherComponents` deixa a fonte nula e o engine cai com access violation
+    em `0x20` ao desenhar a escala (leitura de `[MapWidget+0x190]` no
+    `MapWidget::vfunc[35]`). Mantenha `LEGEND_SCALE` no minimapa.
 
 ## Build e validação
 
@@ -136,6 +142,30 @@ Empacotar e instalar o mod local:
 
 Gera `publish/data.pak` e copia `addon.gproj`, `data.pak` e
 `resourceDatabase.rdb` para `.../My Games/ArmaReforger/addons/TacticalGPS/`.
+
+Publicar no Workshop (upload automático, mesma conta Bohemia logada no
+Workbench):
+
+```powershell
+& "D:\c0de\ArmaReforgeScriptGPS\PublicarLocal.ps1" -Publish `
+  -Version 1.0.1 -ChangeNote "correcao do minimapa"
+```
+
+Parâmetros do script: `-Publish` (liga o upload), `-Version` (obrigatório no
+formato `MAJOR.MINOR.PATCH`), `-ChangeNote`, `-PreviewImage` (padrão
+`thumbnail.png` da raiz) e `-Screenshots` (padrão `screenshots\`).
+
+O upload usa as flags do Workbench `-publishAddon`, `-publishAddonDir`,
+`-publishAddonVersion`, `-publishAddonChangeNote`, `-publishAddonPreviewImage`
+e `-publishAddonScreenshots`. O script confere o `console.log` mais recente e
+exige `Publishing successful`; o exit code do Workbench sozinho não é
+confiável. Requisitos:
+
+- Workbench logado e Game Identity vinculada ao Bohemia Account;
+- o addon já precisa existir no Workshop: a **primeira** publicação é feita
+  pela GUI (`Workbench > Publish Project`). Sem isso o log traz
+  `Fetching previous data failed` e o script aborta com essa explicação;
+- `-Version` precisa ser maior que a versão já publicada.
 
 Checagem de compilação (Workbench, 0 erros de script):
 
