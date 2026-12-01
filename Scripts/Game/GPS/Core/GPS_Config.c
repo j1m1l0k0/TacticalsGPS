@@ -26,17 +26,15 @@ class GPS_Config
     static const string ACTION_TANKS = "GPS_Tanks";
     static const string ACTION_OTHERS = "GPS_Others";
     static const string ACTION_INFINITE_AMMO = "GPS_InfiniteAmmo";
-    static const string ACTION_MINIMAP = "GPS_MiniMap";
     static const string ACTION_DANCE = "GPS_Dance";
 
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
 
-    // O minimapa começa DESLIGADO em qualquer modo de jogo (o mapa gigante no
-    // meio da tela incomodava). Numpad8 liga/desliga durante a partida.
-    // Quando ligado ele fica no canto inferior esquerdo; o HUD fica no canto
-    // inferior direito, sem sobreposição.
-    static const bool MINIMAP_DEFAULT_ON = false;
+    // NOTA: o minimapa (antigo Numpad8) foi REMOVIDO do mod. Emprestar o
+    // singleton SCR_MapEntity para desenhar um minimapa proprio derrubava o
+    // jogo com access violation em 0x20 (reproduzido varias vezes). A tecla
+    // Numpad8 ficou livre no chimeraInputCommon.conf.
 
     //------------------------------------------------------------------------------------------------
     // GEORREFERENCIAMENTO (CALIBRE AQUI)
@@ -98,33 +96,20 @@ class GPS_Config
     // Outros jogadores: Numpad4 liga/desliga (teclado numerico).
     static const int MAX_OTHER_PLAYERS = 32;
 
-    //------------------------------------------------------------------------------------------------
-    // MINIMAPA HUD (estilo GTA)
-    //------------------------------------------------------------------------------------------------
-    // Tamanho da moldura em pixels, ancorada no canto inferior esquerdo
-    // (o HUD do GPS fica no canto inferior direito).
-    static const int MINIMAP_W = 240;
-    static const int MINIMAP_H = 200;
-    static const int MINIMAP_BORDER = 3;
-    static const int MINIMAP_BARS_H = 10;
-
-    // Zoom em pixels por metro. 0.6 => ~390 m de largura num mapa de 234 px.
-    // Aumente para aproximar, diminua para ver mais terreno.
-    static const float MINIMAP_ZOOM_PPU = 0.6;
-
-    // Tamanho da seta do jogador no centro do minimapa.
-    static const float MINIMAP_ARROW_SCALE = 1.0;
+    // Linhas de outros jogadores exibidas dentro do HUD (Numpad4 ligado),
+    // ordenadas da mais proxima para a mais distante. Alem delas, o HUD mostra
+    // uma linha vermelha com a quantidade de inimigos e o mais proximo.
+    static const int HUD_PLAYER_LINES = 4;
 
     //------------------------------------------------------------------------------------------------
-    // INIMIGOS NPC (pontos vermelhos no mapa e no minimapa)
+    // INIMIGOS NPC (pontos vermelhos no mapa fullscreen; linha vermelha no HUD)
     //------------------------------------------------------------------------------------------------
     // Raio de detecção em metros e intervalo entre varreduras da lista.
     static const float ENEMY_SCAN_RANGE = 350.0;
     static const float ENEMY_SCAN_INTERVAL = 0.5;
     static const int MAX_ENEMIES = 32;
 
-    // Raio dos pontos em pixels (minimapa / mapa fullscreen).
-    static const float ENEMY_DOT_RADIUS = 4.0;
+    // Raio do ponto vermelho em pixels no mapa fullscreen.
     static const float ENEMY_DOT_RADIUS_MAP = 5.0;
 
     //------------------------------------------------------------------------------------------------
@@ -143,8 +128,7 @@ class GPS_Config
     static const int BOT_COUNT = 4;
     static const float BOT_SPAWN_RADIUS = 8.0;
 
-    // Pontos amigos (verde) no minimapa e no mapa fullscreen.
-    static const float BOT_DOT_RADIUS = 4.0;
+    // Raio do ponto verde (aliado) em pixels no mapa fullscreen.
     static const float BOT_DOT_RADIUS_MAP = 5.0;
 
     //------------------------------------------------------------------------------------------------
@@ -171,7 +155,6 @@ class GPS_Config
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
     static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
     static const ResourceName HELI_PILOT_PREFAB_USSR = "Prefabs/Characters/Factions/OPFOR/USSR_Army/Character_USSR_HeliPilot.et";
-    static const float HELI_DOT_RADIUS = 5.0;
     static const float HELI_DOT_RADIUS_MAP = 6.0;
 
     //------------------------------------------------------------------------------------------------
@@ -188,7 +171,6 @@ class GPS_Config
     static const int TANK_COUNT = 3;
     static const float TANK_SPAWN_RADIUS = 12.0;
     static const float TANK_SPAWN_HEIGHT_OFFSET = 0.5;
-    static const float TANK_DOT_RADIUS = 5.0;
     static const float TANK_DOT_RADIUS_MAP = 6.0;
 
     // Motorista IA de cada blindado.

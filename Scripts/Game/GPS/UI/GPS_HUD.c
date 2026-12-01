@@ -15,11 +15,16 @@ class GPS_HUD
     protected TextWidget m_wGrid;
     protected TextWidget m_wTelemetry;
     protected TextWidget m_wStatus;
+    // Linhas dos outros jogadores (ciano) e linha de inimigos (vermelho),
+    // dentro do mesmo painel — ver GPS_Config.HUD_PLAYER_LINES.
+    protected ref array<ref TextWidget> m_wPlayerLines;
+    protected TextWidget m_wEnemy;
 
     protected string m_sLastCoords;
     protected string m_sLastGrid;
     protected string m_sLastTelemetry;
     protected string m_sLastStatus;
+    protected string m_sLastEnemy;
 
     protected bool m_bInfiniteAmmo;
     protected bool m_bDance;
@@ -47,13 +52,15 @@ class GPS_HUD
 
         m_wRoot.SetName("GPS_HUD_Root");
         m_wRoot.SetZOrder(50);
-        // Canto inferior direito (ancorado em 1,1 com posicao negativa), para
-        // nao dividir a tela com o minimapa — o minimapa usa o canto inferior
-        // esquerdo quando ligado pelo Numpad8.
+        // Canto inferior direito (ancorado em 1,1 com posicao negativa).
+        // O painel cresceu para caber as linhas de jogadores (Numpad4) e a
+        // linha de inimigos abaixo do status.
+        const int panelW = 340;
+        const int panelH = 122 + GPS_Config.HUD_PLAYER_LINES * 15 + 22;
         FrameSlot.SetAnchorMin(m_wRoot, 1, 1);
         FrameSlot.SetAnchorMax(m_wRoot, 1, 1);
-        FrameSlot.SetPos(m_wRoot, -340 - 12, -138 - 12);
-        FrameSlot.SetSize(m_wRoot, 340, 138);
+        FrameSlot.SetPos(m_wRoot, -panelW - 12, -panelH - 12);
+        FrameSlot.SetSize(m_wRoot, panelW, panelH);
 
         m_wTitle = CreateText(ws, m_wRoot, "GPS_Title", 10, 6, 320, 18, 13, new Color(0.49, 1.0, 0.70, 1.0));
         if (m_wTitle)
@@ -65,6 +72,19 @@ class GPS_HUD
         m_wStatus = CreateText(ws, m_wRoot, "GPS_Status", 10, 100, 320, 18, 11, new Color(0.55, 0.80, 0.62, 1.0));
         if (m_wStatus)
             m_wStatus.SetText("AGUARDANDO POSICAO...");
+
+        // Linhas dos outros jogadores: "Nome  123 m  045 N" (ciano).
+        m_wPlayerLines = new array<ref TextWidget>();
+        int py = 122;
+        for (int i = 0; i < GPS_Config.HUD_PLAYER_LINES; i++)
+        {
+            TextWidget t = CreateText(ws, m_wRoot, "GPS_Player" + i, 10, py, 320, 15, 10, new Color(0.55, 0.90, 1.0, 1.0));
+            m_wPlayerLines.Insert(t);
+            py += 15;
+        }
+
+        // Linha de inimigos: "INIMIGOS 3  PROX 87 m  045 N" (vermelho).
+        m_wEnemy = CreateText(ws, m_wRoot, "GPS_Enemy", 10, py + 2, 320, 16, 11, new Color(1.0, 0.35, 0.30, 1.0));
 
         return true;
     }
@@ -127,6 +147,36 @@ class GPS_HUD
     }
 
     //------------------------------------------------------------------------------------------------
+    // Atualiza as linhas de outros jogadores (Numpad4) e a linha de inimigos.
+    // lines vazio (ou null) limpa as linhas de jogadores; enemy vazio esconde a
+    // linha de inimigos (nenhum NPC hostil por perto).
+    void UpdatePlayers(array<string> lines, string enemy)
+    {
+        if (!m_wRoot)
+            return;
+
+        if (m_wPlayerLines)
+        {
+            for (int i = 0; i < m_wPlayerLines.Count(); i++)
+            {
+                string txt = "";
+                if (lines && i < lines.Count())
+                    txt = lines[i];
+
+                TextWidget t = m_wPlayerLines[i];
+                if (t && t.GetText() != txt)
+                    t.SetText(txt);
+            }
+        }
+
+        if (m_wEnemy && enemy != m_sLastEnemy)
+        {
+            m_wEnemy.SetText(enemy);
+            m_sLastEnemy = enemy;
+        }
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Indicador da munição infinita (Numpad7) no título do HUD.
     void SetInfiniteAmmo(bool enabled)
     {
@@ -183,11 +233,14 @@ class GPS_HUD
         m_wGrid = null;
         m_wTelemetry = null;
         m_wStatus = null;
+        m_wPlayerLines = null;
+        m_wEnemy = null;
 
         m_sLastCoords = "";
         m_sLastGrid = "";
         m_sLastTelemetry = "";
         m_sLastStatus = "";
+        m_sLastEnemy = "";
         m_bInfiniteAmmo = false;
         m_bDance = false;
     }

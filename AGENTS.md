@@ -4,16 +4,16 @@ Instruções para agentes de código que trabalham neste repositório.
 
 ## Objetivo
 
-Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
-latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
-Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
-verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
-tanques e atalhos de teclado para equipar um M21 SWS nativo (com luneta ARTII e
-munição M61 AP) pela tecla "/" do numpad, spawnar bots, spawnar
+Mod de Enforce Script para Arma Reforger que mostra no HUD (canto inferior
+direito) e no mapa: latitude/longitude (decimal e DMS), grid de 100 m, altitude,
+rumo e velocidade, lista dos outros jogadores (Numpad4) e linha de inimigos.
+Inclui ainda pontos vermelhos de NPCs inimigos, pontos verdes de bots aliados,
+pontos amarelos de helicópteros, pontos laranja de tanques (todos no mapa
+fullscreen `M`) e atalhos de teclado para equipar um M21 SWS nativo (com luneta
+ARTII e munição M61 AP) pela tecla "/" do numpad, spawnar bots, spawnar
 helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
-infinita (jogador, helicópteros e tanques) pelo Numpad7, ligar/desligar o
-minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança dos
-soldados IA pelo Numpad9.
+infinita (jogador, helicópteros e tanques) pelo Numpad7 e ligar/desligar a dança
+dos soldados IA pelo Numpad9. **Sem minimapa próprio** (ver armadilha 1).
 
 Restrições de produto:
 
@@ -40,8 +40,7 @@ Scripts/Game/GPS/
 │   └── GPS_Geo.c               # mundo <-> lat/lon + formatação
 ├── UI/
 │   ├── GPS_HUD.c               # HUD procedural
-│   ├── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
-│   └── GPS_MiniMap.c           # minimapa estilo GTA
+│   └── GPS_MapMarker.c         # marcador laranja + pontos ciano/vermelhos/verdes/amarelos/laranja
 ├── Entities/
 │   ├── GPS_AICrew.c            # tripulação IA (piloto/motorista) dos veículos
 │   ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
@@ -74,51 +73,42 @@ Scripts/Game/GPS/
 
 ## Armadilhas conhecidas (não repetir)
 
-1. **Minimapa:** depois de `OpenMap()`, **nunca** chamar
-   `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` ou
-   `WorldToScreenCustom()`. Isso derruba o jogo com
-   `Access violation ... at 0x20` (reproduzido em 1.9.0.42).
-   Zoom e pan devem ser aplicados direto no `MapWidget`
-   (`SetZoom`, `SetOffsetPx`), e a projeção dos pontos é feita por diferença
-   de posição em relação ao jogador.
-2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
-   O controlador reabre o minimapa após o fechamento do menu.
-3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-   Em campanha o minimapa também pode ficar ligado (`MINIMAP_DEFAULT_ON = true`)
-   porque o singleton também pertence ao mapa estratégico. O padrão é
-   **desligado** (`MINIMAP_DEFAULT_ON = false`, Numpad8 liga); ao desligar, chame
-   `GPS_MiniMap.Close()` (fecha o `CloseMap()` no singleton) — só esconder o widget
-   deixava o mapa aberto preso na tela. O bloqueio total foi
-   removido depois que o zoom perigoso foi trocado por `MapWidget.SetZoom()`; ainda assim
-   mantenha o atraso de 8 s antes da primeira abertura, exija
-   `SCR_MapEntity.GetMapSizeX/Y() > 0` e leia `Size()`/`Offset()` só uma vez —
-   abrir durante a carga (pior com mods adicionais) derrubava o jogo com AV em
-   `0x20`.
-4. A entrega de arma por "/" do numpad é **local**; servidores autoritativos podem
+1. **NÃO reintroduzir minimapa próprio (antigo Numpad8).** O mod já teve um
+   minimapa estilo GTA (`GPS_MiniMap.c`, removido) que "emprestava" o singleton
+   `SCR_MapEntity` com `SetupMapConfig(EMapEntityMode.MINIMAP, ...)` + `OpenMap()`.
+   Mesmo aplicando zoom/pan só no `MapWidget` (`SetZoom`/`SetOffsetPx`, nunca
+   `SCR_MapEntity.SetZoom()`/`ZoomChange()`/`SetPan()`/`WorldToScreenCustom()`),
+   isso derrubava o jogo com `Access violation ... at 0x20` de forma não
+   determinística (reproduzido em 1.9.0.42, com e sem mods adicionais, em
+   campanha e fora dela — o Numpad8 crashou ao ligar). O arquivo foi apagado e
+   a tecla Numpad8 ficou livre no `chimeraInputCommon.conf`. Os pontos
+   (inimigos/bots/helis/tanques/outros jogadores) continuam no mapa fullscreen `M`
+   via `GPS_MapMarker.c`.
+2. A entrega de arma por "/" do numpad é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
-5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
+3. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
-6. No addon instalado, o `addon.gproj` precisa ficar direto em
+4. No addon instalado, o `addon.gproj` precisa ficar direto em
    `addons/TacticalGPS/` (um nível abaixo não funciona).
-7. `Debug.KeyState()` retorna 0 para toda tecla no executável retail (testado
+5. `Debug.KeyState()` retorna 0 para toda tecla no executável retail (testado
    em 1.9.0.42). Atalhos devem ser actions do `InputManager`: override de
    `chimeraInputCommon.conf` com o GUID vanilla, `ActionRefs +` no
    `CharacterMovementContext` e `AddActionListener()` no script.
-8. IA spawnada no cliente aparece, mas **não simula** (soldados/veículos ficam
+6. IA spawnada no cliente aparece, mas **não simula** (soldados/veículos ficam
    parados). Bots, tanques e helicópteros devem ser criados no servidor via RPC
    e devolvidos ao cliente como `array<RplId>`. Grupos de IA usados em ordens
    precisam ter `RplComponent`: `Prefabs/AI/Groups/Group_Base.et` não tem, então
    `GPS_AICrew.CreateGroup()` usa o prefab de grupo do `SCR_CommandingManagerComponent`.
-9. Para a IA dirigir, entre no veículo **antes** de adicionar o agente ao grupo:
+7. Para a IA dirigir, entre no veículo **antes** de adicionar o agente ao grupo:
    `SCR_AIGroupUtilityComponent` detecta `IN_VEHICLE` em `OnAgentAdded` e registra
    o veículo (subgrupo/fireteam). Sem isso a tripulação ocupa o assento mas não
    recebe a tarefa de dirigir.
-10. `BaseMagazineComponent.SetAmmoCount()` e
+8. `BaseMagazineComponent.SetAmmoCount()` e
    `RocketEjectorMuzzleComponent.ReloadBarrel()` só funcionam no **master**.
    Munição infinita tem que ser recarregada no servidor via RPC; foguetes
    precisam de uma entidade nova por cano (`SpawnEntityPrefab` + `ReloadBarrel`),
    não de `SetAmmoCount`.
-11. A dança (Numpad9) **nunca usa ragdoll** (`RefreshRagdoll(0.0)` não garante
+9. A dança (Numpad9) **nunca usa ragdoll** (`RefreshRagdoll(0.0)` não garante
    que o soldado acorde, e ele termina sentado no chão) e **nunca usa emotes,
    gestos ou estilos predefinidos do jogo**. O movimento é gerado por
    `Math.Sin`/`Math.Cos` com parâmetros sorteados por soldado e aplicado como
@@ -145,7 +135,7 @@ $argLine = '-gproj "addon.gproj" -addonsDir "<jogo>/addons" -wbModule=ResourceMa
 
 `-buildData` sozinho **não** gera `data.pak`; quem gera é `-packAddon`.
 
-Teste de runtime reproduzível (inclui a entidade controlada e o minimapa):
+Teste de runtime reproduzível (inclui a entidade controlada):
 
 ```powershell
 & "<jogo>/ArmaReforgerSteam.exe" -addons TacticalGPS `
@@ -156,11 +146,10 @@ Ao testar, verificar:
 
 - nenhum `crash.log` na pasta de logs mais recente;
 - nenhum `SCRIPT (E)` no `script.log`/`error.log`;
-- `GPS` aparece no HUD e no mapa;
-- minimapa centralizado, seta girando e pontos vermelhos visíveis;
-- "/" do numpad entrega o M21; Numpad4 alterna os pontos ciano (NumLock ligado);
+- `GPS` aparece no HUD (canto inferior direito) e no mapa `M`;
+- linha vermelha do HUD com `INIMIGOS n  PROX ...` quando há NPC hostil perto;
+- "/" do numpad entrega o M21; Numpad4 alterna pontos ciano e a lista no HUD (NumLock ligado);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
-  Numpad8 liga/desliga o minimapa (começa desligado em qualquer modo, `MINIMAP_DEFAULT_ON`);
   Numpad9 liga/desliga a dança (título muda para `DANCA AI`).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir
@@ -177,7 +166,7 @@ os `.c` com UTF-8 sem BOM e sem `TEST`/`DIAG` remnant.
 
 ## Antes de responder
 
-Se uma mudança mexe em input, minimapa ou git, confirme explicitamente:
+Se uma mudança mexe em input ou git, confirme explicitamente:
 
 1. build com 0 erros;
 2. teste de runtime sem crash;
