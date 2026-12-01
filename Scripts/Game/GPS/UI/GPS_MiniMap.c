@@ -146,16 +146,17 @@ class GPS_MiniMap
         int mapW = w - b * 2;
         int mapH = h - b * 2 - GPS_Config.MINIMAP_BARS_H - 6;
 
-        // Moldura: canto inferior direito.
+        // Moldura: canto inferior esquerdo (o HUD do GPS usa o canto inferior
+        // direito, entao nao ha sobreposicao quando os dois estao ligados).
         m_wRoot = ws.CreateWidget(WidgetType.PanelWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.04, 0.05, 0.04, 0.92), 0);
         if (!m_wRoot)
             return false;
 
         m_wRoot.SetName("GPS_MiniMap_Root");
         m_wRoot.SetZOrder(60);
-        FrameSlot.SetAnchorMin(m_wRoot, 1, 1);
-        FrameSlot.SetAnchorMax(m_wRoot, 1, 1);
-        FrameSlot.SetPos(m_wRoot, -w - 12, -h - 12);
+        FrameSlot.SetAnchorMin(m_wRoot, 0, 1);
+        FrameSlot.SetAnchorMax(m_wRoot, 0, 1);
+        FrameSlot.SetPos(m_wRoot, 12, -h - 12);
         FrameSlot.SetSize(m_wRoot, w, h);
 
         // MapWidget: o nome e obrigatorio, o SCR_MapEntity procura "MapWidget".

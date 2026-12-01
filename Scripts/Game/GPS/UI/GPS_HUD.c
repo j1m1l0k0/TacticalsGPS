@@ -47,9 +47,12 @@ class GPS_HUD
 
         m_wRoot.SetName("GPS_HUD_Root");
         m_wRoot.SetZOrder(50);
-        FrameSlot.SetAnchorMin(m_wRoot, 0, 0);
-        FrameSlot.SetAnchorMax(m_wRoot, 0, 0);
-        FrameSlot.SetPos(m_wRoot, 18, 96);
+        // Canto inferior direito (ancorado em 1,1 com posicao negativa), para
+        // nao dividir a tela com o minimapa — o minimapa usa o canto inferior
+        // esquerdo quando ligado pelo Numpad8.
+        FrameSlot.SetAnchorMin(m_wRoot, 1, 1);
+        FrameSlot.SetAnchorMax(m_wRoot, 1, 1);
+        FrameSlot.SetPos(m_wRoot, -340 - 12, -138 - 12);
         FrameSlot.SetSize(m_wRoot, 340, 138);
 
         m_wTitle = CreateText(ws, m_wRoot, "GPS_Title", 10, 6, 320, 18, 13, new Color(0.49, 1.0, 0.70, 1.0));

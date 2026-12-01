@@ -84,8 +84,11 @@ Scripts/Game/GPS/
 2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
    O controlador reabre o minimapa após o fechamento do menu.
 3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-   Em campanha o minimapa também pode ficar ligado (`MINIMAP_CAMPAIGN_DEFAULT_ON`)
-   porque o singleton também pertence ao mapa estratégico. O bloqueio total foi
+   Em campanha o minimapa também pode ficar ligado (`MINIMAP_DEFAULT_ON = true`)
+   porque o singleton também pertence ao mapa estratégico. O padrão é
+   **desligado** (`MINIMAP_DEFAULT_ON = false`, Numpad8 liga); ao desligar, chame
+   `GPS_MiniMap.Close()` (fecha o `CloseMap()` no singleton) — só esconder o widget
+   deixava o mapa aberto preso na tela. O bloqueio total foi
    removido depois que o zoom perigoso foi trocado por `MapWidget.SetZoom()`; ainda assim
    mantenha o atraso de 8 s antes da primeira abertura, exija
    `SCR_MapEntity.GetMapSizeX/Y() > 0` e leia `Size()`/`Offset()` só uma vez —
@@ -157,7 +160,7 @@ Ao testar, verificar:
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
 - "/" do numpad entrega o M21; Numpad4 alterna os pontos ciano (NumLock ligado);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
-  Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo);
+  Numpad8 liga/desliga o minimapa (começa desligado em qualquer modo, `MINIMAP_DEFAULT_ON`);
   Numpad9 liga/desliga a dança (título muda para `DANCA AI`).
 
 Ao finalizar uma mudança: rodar o build, rodar o teste de runtime e conferir

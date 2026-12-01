@@ -81,7 +81,15 @@ modded class SCR_PlayerController
         // Esconde o HUD e o minimapa quando qualquer menu estiver aberto.
         SetHudVisible(!menuOpen);
         if (m_GPSMiniMap)
+        {
+            // Se o minimapa foi desligado mas o mapa continua aberto no
+            // singleton, fechamos de verdade: so esconder o widget deixava o
+            // SCR_MapEntity preso com o mapa renderizando na tela.
+            if (!m_bMiniMapEnabled && m_GPSMiniMap.IsOpen())
+                m_GPSMiniMap.Close();
+
             m_GPSMiniMap.SetVisible(m_bMiniMapEnabled && !menuOpen);
+        }
 
         // Espera o mapa do jogo inicializar antes de "emprestar" o singleton.
         if (m_fMiniMapDelay > 0)
@@ -230,7 +238,14 @@ modded class SCR_PlayerController
         {
             m_bMiniMapEnabled = !m_bMiniMapEnabled;
             if (m_GPSMiniMap)
+            {
+                // Ao desligar, fecha o mapa no singleton (CloseMap), nao so
+                // esconde o widget — senao o mapa gigante continuava na tela.
+                if (!m_bMiniMapEnabled && m_GPSMiniMap.IsOpen())
+                    m_GPSMiniMap.Close();
+
                 m_GPSMiniMap.SetVisible(m_bMiniMapEnabled && !GetGame().GetMenuManager().IsAnyMenuOpen());
+            }
         }
         else if (actionName == GPS_Config.ACTION_DANCE)
         {
@@ -574,8 +589,8 @@ modded class SCR_PlayerController
         m_fCommandCooldown = 0;
         m_fMiniMapReopen = 0;
         m_fMiniMapDelay = 8.0;
-        // Em campanha o minimapa comeca desligado (o jogador liga com Numpad8).
-        m_bMiniMapEnabled = !SCR_GameModeCampaign.Cast(GetGame().GetGameMode()) || GPS_Config.MINIMAP_CAMPAIGN_DEFAULT_ON;
+        // O minimapa comeca desligado em qualquer modo (Numpad8 liga).
+        m_bMiniMapEnabled = GPS_Config.MINIMAP_DEFAULT_ON;
         m_GPSLastVehicle = null;
         if (m_GPSMarker)
             m_GPSMarker.SetShowOthers(false);

@@ -100,7 +100,8 @@ abre. Use `Add Existing` e adicione, nesta ordem:
 — já está com os dois caminhos registrados.)
 
 Depois: abra um mundo (Everon ou Arland) e dê **Play**. O HUD aparece no canto
-inferior esquerdo; abra o mapa (`M`) para ver o marcador.
+inferior direito (o minimapa, quando ligado pelo Numpad8, usa o canto inferior
+esquerdo); abra o mapa (`M`) para ver o marcador.
 
 ### Jogo (mod local)
 
@@ -401,7 +402,8 @@ Detalhes que só apareceram no compilador/runtime real e já foram corrigidos:
 
 ## Minimapa HUD (branch `map`)
 
-Minimapa retangular no canto inferior direito, estilo da imagem de referência:
+Minimapa retangular no canto inferior esquerdo (o HUD fica no canto inferior
+direito, sem sobreposição), estilo da imagem de referência:
 
 - fundo com o **mapa real do mundo** (`MapWidget` alimentado pelo `MapEntity`
   do jogo, não uma textura estática);
@@ -423,9 +425,11 @@ Funcionamento:
   relação ao jogador, que fica no centro.
 - O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
   fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
-- O minimapa pode ser ligado/desligado com **Numpad8**. Ele começa ligado em
-  qualquer modo de jogo (inclusive campanha); a primeira abertura espera 3 s
-  para o mapa do jogo inicializar.
+- O minimapa pode ser ligado/desligado com **Numpad8**. Ele começa **desligado**
+  em qualquer modo de jogo (inclusive campanha) — assim não abre sozinho um
+  mapa na tela; ao desligar, o mod chama `CloseMap()` de verdade (só esconder o
+  widget deixava o `SCR_MapEntity` preso com o mapa aberto). A primeira abertura
+  espera o atraso configurado para o mapa do jogo inicializar.
 - `Size()`/`Offset()` do mapa são lidos uma única vez, na abertura.
 - Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
 
@@ -437,8 +441,9 @@ Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
 
 A tecla inverte `m_bMiniMapEnabled` no controlador:
 
-- Começa ligado em qualquer modo (campanha inclusive). Numpad8 desliga e
-  volta a ligar.
+- Começa **desligado** em qualquer modo (campanha inclusive), controlado por
+  `MINIMAP_DEFAULT_ON` em `GPS_Config.c`. Numpad8 liga e desliga; ao desligar o
+  mapa é fechado no singleton (`CloseMap()`), não apenas escondido.
 
 O modo campanha deixou de ser bloqueado porque o zoom perigoso
 (`SCR_MapEntity.SetZoom()`/`ZoomChange()`) foi removido: o minimapa usa apenas

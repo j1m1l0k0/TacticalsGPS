@@ -32,9 +32,11 @@ class GPS_Config
     // Intervalo da recarga de munição infinita no servidor (ms = 10 Hz).
     static const int AMMO_REFILL_INTERVAL_MS = 100;
 
-    // Em campanha o minimapa começa ligado (confirmado sem crash); Numpad8
-    // desliga e volta a ligar. Mude para false se preferir começar oculto.
-    static const bool MINIMAP_CAMPAIGN_DEFAULT_ON = true;
+    // O minimapa começa DESLIGADO em qualquer modo de jogo (o mapa gigante no
+    // meio da tela incomodava). Numpad8 liga/desliga durante a partida.
+    // Quando ligado ele fica no canto inferior esquerdo; o HUD fica no canto
+    // inferior direito, sem sobreposição.
+    static const bool MINIMAP_DEFAULT_ON = false;
 
     //------------------------------------------------------------------------------------------------
     // GEORREFERENCIAMENTO (CALIBRE AQUI)
@@ -99,7 +101,8 @@ class GPS_Config
     //------------------------------------------------------------------------------------------------
     // MINIMAPA HUD (estilo GTA)
     //------------------------------------------------------------------------------------------------
-    // Tamanho da moldura em pixels, ancorada no canto inferior direito.
+    // Tamanho da moldura em pixels, ancorada no canto inferior esquerdo
+    // (o HUD do GPS fica no canto inferior direito).
     static const int MINIMAP_W = 240;
     static const int MINIMAP_H = 200;
     static const int MINIMAP_BORDER = 3;

@@ -96,10 +96,12 @@ Foguetes são repostos com `RocketEjectorMuzzleComponent.ReloadBarrel()`.
 > spawnadas pelo mod são recarregadas para todos.
 
 ### Numpad8 — Minimap HUD
-Liga/desliga o minimapa no canto inferior direito.
+Liga/desliga o minimapa no canto inferior esquerdo (o HUD do GPS fica no
+canto inferior direito, sem sobreposição).
 
-- Começa ligado em qualquer modo (campanha inclusive). Numpad8 desliga e
-  volta a ligar.
+- Começa **desligado** em qualquer modo (campanha inclusive). Numpad8 liga e
+  desliga; ao desligar, o mapa é fechado de verdade no `SCR_MapEntity`
+  (`CloseMap()`), não só escondido — senão o mapa ficava preso na tela.
 
 O bloqueio antigo em campanha foi removido porque o zoom que derrubava o jogo
 era `SCR_MapEntity.SetZoom()`/`ZoomChange()`. O mod usa somente
@@ -132,8 +134,9 @@ automaticamente após o fechamento do menu.
   e nenhum menu estiver aberto.
 - Todo o processamento passa por `GPS_Config.UPDATE_INTERVAL` (0,1 s = 10 Hz),
   sem loop pesado por frame.
-- O minimapa começa ligado em qualquer modo, inclusive campanha; use Numpad8
-  para desligar e voltar a ligar. O HUD e o marcador continuam funcionando.
+- O minimapa começa **desligado** em qualquer modo, inclusive campanha
+  (`MINIMAP_DEFAULT_ON = false`); use Numpad8 para ligar e desligar. O HUD
+  (canto inferior direito) e o marcador continuam funcionando.
 
 ## Comandos de build e teste (desenvolvimento)
 
