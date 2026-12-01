@@ -4,8 +4,8 @@ Referência rápida dos atalhos e comandos do mod. As teclas são **actions do
 InputManager** definidas em `Configs/System/chimeraInputCommon.conf` e ligadas
 por `AddActionListener()` no script.
 
-> **Use o teclado numérico com NumLock ligado.** Os comandos seguem a sequência
-> `Numpad0`, `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
+> **Use o teclado numérico com NumLock ligado.** Os comandos são `/` do numpad,
+> `Numpad1`, `Numpad2`, `Numpad3`, `Numpad4`, `Numpad7`, `Numpad8` e `Numpad9`. Isso evita conflito com
 > atalhos do jogo (por exemplo `CTRL+B`). `Debug.KeyState()` não funciona no
 > executável retail, por isso o mod usa actions do InputManager.
 
@@ -13,7 +13,7 @@ por `AddActionListener()` no script.
 
 | Tecla | Ação | Efeito no mapa |
 |---|---|---|
-| **Numpad0** | Recebe Barrett M82 com mira Nightforce, magazine cheia e carregadores extras | — |
+| **/** (numpad) | Recebe M21 SWS nativo com luneta ARTII, 1x M61 AP na arma e 5 extras | — |
 | **Numpad1** | Spawna equipe de bots aliados que seguem o jogador | Pontos verdes |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) perto do jogador | Pontos amarelos |
 | **Numpad3** | Spawna os tanques configurados perto do jogador | Pontos laranja |
@@ -40,14 +40,16 @@ Estes aparecem sozinhos no minimapa e no mapa fullscreen, sem tecla de toggle:
 
 ## Detalhes dos atalhos
 
-### Numpad0 — Arma e munição
-Entrega local do **Barrett M82** do workshop `5AC2954C784671B3`, com a
-mira **Nightforce ATACR 7-35x56mm** (`669298777844A0C2`) acoplada no slot de
-óptica, magazine padrão de 10 tiros (12,7x99 mm M2) e carregadores extras.
-Os mods do Barrett e do Nightforce (com suas dependências) precisam estar
-carregados na partida. A entrega é local: servidores
+### / do numpad — Arma e munição
+Entrega local do **M21 SWS nativo** (`Prefabs/Weapons/Rifles/M14/Rifle_M21.et`),
+com a luneta **ARTII** (luneta dedicada do M21) acoplada no slot de óptica
+(se o slot não aceitar, tenta a UK59 4x8; se nenhuma couber, a luneta fica no
+inventário). Munição exclusiva: **6 carregadores 7.62x51mm 20rnd M61 AP**
+(perfurante) — 1 dentro da arma e 5 extras no colete/mochila, todos cheios.
+Não depende de nenhum mod externo: os caminhos são do jogo base, resolvidos
+pelo `Resource.Load` sem GUID. A entrega é local: servidores
 autoritários podem rejeitar a inserção no inventário (para multiplayer, mover
-para RPC no servidor).
+para RPC no servidor).]}</n
 
 ### Numpad1 — Equipe de bots
 Spawna 4 soldados IA da sua facção a 8 m do jogador. Eles entram no grupo do

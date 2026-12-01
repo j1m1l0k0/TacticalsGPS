@@ -8,7 +8,8 @@ Mod de Enforce Script para Arma Reforger que mostra no HUD e no mapa:
 latitude/longitude (decimal e DMS), grid de 100 m, altitude, rumo e velocidade.
 Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
 verdes de bots aliados, pontos amarelos de helicópteros, pontos laranja de
-tanques e atalhos de teclado para equipar uma Barrett M82 com mira Nightforce, spawnar bots, spawnar
+tanques e atalhos de teclado para equipar um M21 SWS nativo (com luneta ARTII e
+munição M61 AP) pela tecla "/" do numpad, spawnar bots, spawnar
 helicópteros, spawnar tanques, alternar os outros jogadores, ligar munição
 infinita (jogador, helicópteros e tanques) pelo Numpad7, ligar/desligar o
 minimapa pelo Numpad8 (também em campanha) e ligar/desligar a dança dos
@@ -28,7 +29,7 @@ Restrições de produto:
 
 ```
 Configs/System/
-├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7..9 (override pelo GUID vanilla)
+├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..4 e Numpad7..9 (override pelo GUID vanilla)
 └── chimeraInputCommon.conf.meta # GUID {795184CF9AD764DB}
 Scripts/Game/GPS/
 ├── Core/
@@ -49,7 +50,7 @@ Scripts/Game/GPS/
 │   ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
 │   └── GPS_Dance.c             # dança dos soldados IA (Numpad9)
 └── Gear/
-    └── GPS_Gear.c              # Numpad0 (Barrett M82 com munição)
+    └── GPS_Gear.c              # "/" do numpad (M21 SWS + luneta ARTII + M61 AP)
 ```
 
 `afsd-scripts/` contém uma cópia dos fontes de referência da API do jogo.
@@ -90,7 +91,7 @@ Scripts/Game/GPS/
    `SCR_MapEntity.GetMapSizeX/Y() > 0` e leia `Size()`/`Offset()` só uma vez —
    abrir durante a carga (pior com mods adicionais) derrubava o jogo com AV em
    `0x20`.
-4. A entrega de arma por Numpad0 é **local**; servidores autoritativos podem
+4. A entrega de arma por "/" do numpad é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
 5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
    `build-src/` do `PublicarLocal.ps1` para não incluir `afsd-scripts/`.
@@ -154,7 +155,7 @@ Ao testar, verificar:
 - nenhum `SCRIPT (E)` no `script.log`/`error.log`;
 - `GPS` aparece no HUD e no mapa;
 - minimapa centralizado, seta girando e pontos vermelhos visíveis;
-- Numpad0 entrega a arma; Numpad4 alterna os pontos ciano (NumLock ligado);
+- "/" do numpad entrega o M21; Numpad4 alterna os pontos ciano (NumLock ligado);
   Numpad7 liga a munição infinita (título do HUD muda para `MUN INFINITA`);
   Numpad8 liga/desliga o minimapa (começa ligado em qualquer modo);
   Numpad9 liga/desliga a dança (título muda para `DANCA AI`).

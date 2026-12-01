@@ -20,7 +20,7 @@ TacticalGPS/
 ├── COMMANDS.md
 ├── Configs/
 │   └── System/
-│       ├── chimeraInputCommon.conf      # actions Numpad0..4 e Numpad7..9
+│       ├── chimeraInputCommon.conf      # actions "/" do numpad, Numpad1..4 e Numpad7..9
 │       └── chimeraInputCommon.conf.meta # override pelo GUID vanilla
 └── Scripts/
     └── Game/
@@ -42,7 +42,7 @@ TacticalGPS/
             │   ├── GPS_Tanks.c             # spawn e marcação de blindados (Numpad3)
             │   └── GPS_Dance.c             # dança dos soldados IA (Numpad9)
             └── Gear/
-                └── GPS_Gear.c              # entrega da Barrett M82 por Numpad0
+                └── GPS_Gear.c              # entrega do M21 SWS + M61 AP por "/" do numpad
 ```
 
 ---
@@ -51,7 +51,7 @@ TacticalGPS/
 
 | Tecla | Ação |
 |---|---|
-| **Numpad0** | Recebe Barrett M82 (5AC2954C784671B3) com mira Nightforce (669298777844A0C2), magazine cheia e carregadores extras |
+| **/** (numpad) | Recebe M21 SWS nativo com luneta ARTII, 1x M61 AP na arma e 5 carregadores extras |
 | **Numpad1** | Spawna 4 bots aliados no seu grupo, que obedecem aos comandos do jogo |
 | **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
@@ -72,8 +72,8 @@ vai-e-volta triangular ou espiral), o giro, a inclinação e o momento do pulo.
 Ninguém repete o movimento do outro. Apertar Numpad9 de novo devolve todos ao
 comportamento normal.
 
-Use o **teclado numérico com NumLock ligado**; os comandos seguem a sequência
-`Numpad0` a `Numpad4` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,
+Use o **teclado numérico com NumLock ligado**; os comandos são `/` do numpad,
+`Numpad1` a `Numpad4` e `Numpad7` a `Numpad9`. As teclas são lidas como **actions do InputManager**,
 definidas no override `Configs/System/chimeraInputCommon.conf` e conectadas ao
 `CharacterMovementContext` com `ActionRefs +`. Isso é necessário porque
 `Debug.KeyState()` não reporta teclas no executável retail do jogo.
@@ -220,7 +220,7 @@ continua igual.
 
 ```
 SCR_PlayerController.OnUpdate(timeSlice)      (motor, todo frame)
-  ├─ InputManager actions  → Numpad0..Numpad4, Numpad7..9 (Barrett M82, bots, helis, tanques, outros, munição, minimapa, dança)
+  ├─ InputManager actions  → "/", Numpad1..4, Numpad7..9 (M21+M61 AP, bots, helis, tanques, outros, munição, minimapa, dança)
   ├─ TryOpenMiniMap()       → abre o minimapa quando nenhum menu está aberto
   └─ filtra: InPlayMode + controlador local + entidade controlada
       └─ acumula tempo; só age a cada GPS_Config.UPDATE_INTERVAL
@@ -293,12 +293,13 @@ pontos ciano com o nome de cada um.
   (`GetLifeState() != ALIVE`).
 - Posições relidas a 10 Hz; pool fixo de `PolygonDrawCommand`.
 
-**`GPS_Gear`** — atalho Numpad0:
-- `Resource.Load()` com caminhos relativos, `SpawnEntityPrefab()` e
-  `InventoryStorageManagerComponent` para entregar a Barrett M82 (mod workshop
-  `5AC2954C784671B3`).
-- `TryEquipRightHandItem()` + `BaseMagazineComponent.SetAmmoCount()` para
-  equipar com magazine cheia e carregadores extras.
+**`GPS_Gear`** — atalho `/` do numpad:
+- `Resource.Load()` com caminhos relativos (vanilla, sem GUID), `SpawnEntityPrefab()`
+  e `SCR_InventoryStorageManagerComponent` para entregar o **M21 SWS** nativo.
+- Luneta **ARTII** acoplada no slot de óptica via `AttachmentSlotComponent.CanSetAttachment()`.
+- `CharacterControllerComponent.ReloadWeaponWith()` coloca 1x **M61 AP** dentro da
+  arma; `TryEquipRightHandItem()` equipa na mão; `BaseMagazineComponent.SetAmmoCount()`
+  enche o carregador da arma e os 5 extras no inventário.
 
 **`GPS_InfiniteAmmo`** — atalho Numpad7:
 - O cliente pede o toggle por RPC; o servidor cuida da recarga (os setters de
@@ -310,9 +311,9 @@ pontos ciano com o nome de cada um.
 
 **`modded class SCR_PlayerController`** — ponto de entrada:
 - `OnUpdate()` — throttle + gate de autoridade local; gerencia HUD/mapa.
-- `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — Numpad0 a
-  Numpad4, Numpad7 e Numpad8 via `AddActionListener()` do InputManager, com
-  cooldown de 0,3 s.
+- `RegisterCommands()` / `UnregisterCommands()` / `OnGPSAction()` — `/` do numpad,
+  Numpad1 a Numpad4, Numpad7, Numpad8 e Numpad9 via `AddActionListener()` do
+  InputManager, com cooldown de 0,3 s.
 - `InitGPS()` / `TeardownGPS()` — cria e destrói HUD, marcador, minimapa,
   radar, bots, helicópteros e callbacks.
 - `EnsureGeoreference()` — recria a georreferência quando o mapa real aparece.
@@ -572,30 +573,33 @@ carregados; se um prefab não existir, ele é ignorado no spawn.
 
 ---
 
-## Arma e munição por atalho (Numpad0)
+## Arma e munição por atalho (/ do numpad)
 
-Pressione **Numpad0** para receber, no jogador local (com os mods **Barrett M82**
-`5AC2954C784671B3` e **Nightforce ATACR 7-35x56mm** `669298777844A0C2`
-carregados na partida, além das dependências do Nightforce):
+Pressione **/** do teclado numérico (NumLock ligado) para receber, no jogador
+local, **sem depender de nenhum mod externo**:
 
-- fuzil **Barrett M82** com a mira **Nightforce ATACR 7-35x56mm** acoplada,
-  equipado na mão;
-- magazine instalada **cheia**;
-- carregadores extras cheios no inventário.
+- fuzil **M21 SWS nativo** (`Prefabs/Weapons/Rifles/M14/Rifle_M21.et`) equipado
+  na mão, com a luneta **ARTII** acoplada no slot de óptica;
+- **1 carregador 7.62x51mm 20rnd M61 AP** (perfurante) dentro da arma, cheio;
+- **5 carregadores extras de M61 AP** cheios no colete/mochila.
 
 Funcionamento:
 
-- `GPS_Gear.c` usa `Resource.Load()` com **caminhos relativos** (sem GUID) e
-  `GetGame().SpawnEntityPrefab()` — os prefabs são resolvidos pelo `ResourceDB`.
-- A arma entra num slot livre de `EquipedWeaponStorageComponent`; se não houver
-  slot, vai para o depósito e é equipada com `TryEquipRightHandItem()`.
-- A munição é completada com `BaseMagazineComponent.SetAmmoCount(GetMaxAmmoCount())`.
-- O atalho é uma action do InputManager (`GPS_Gear`, Numpad0) registrada por
-  `AddActionListener()`; há cooldown de 0,3 s para evitar repetição.
+- `GPS_Gear.c` usa `Resource.Load()` com **caminhos relativos do jogo base**
+  (sem GUID) e `GetGame().SpawnEntityPrefab()` — os prefabs são resolvidos pelo
+  `ResourceDB`. A checagem `if (!res || !res.IsValid())` impede NULL pointer se
+  algum caminho antigo (ex.: da Barrett de mod) ainda estiver referenciado.
+- A arma entra num slot livre de `EquipedWeaponStorageComponent` e é equipada
+  com `TryEquipRightHandItem()`; a arma antiga do slot é descartada.
+- A luneta é acoplada no slot de óptica via `AttachmentSlotComponent.CanSetAttachment()`
+  (ARTII primeiro; se não couber, tenta a UK59 4x8; se nenhuma couber, fica no depósito).
+- O primeiro carregador entra na arma com `CharacterControllerComponent.ReloadWeaponWith()`
+  e todos são enchidos com `BaseMagazineComponent.SetAmmoCount(GetMaxAmmoCount())`.
+- O atalho é uma action do InputManager (`GPS_Gear`, tecla `KC_DIVIDE`) registrada
+  por `AddActionListener()`; há cooldown de 0,3 s para evitar repetição.
 
-Ajustes em `GPS_Config.c`: `SNIPER_PREFAB`, `SNIPER_MAG_PREFAB`,
-`SNIPER_OPTIC_PREFAB` e `SNIPER_MAG_COUNT` (4). Se o mod da mira não estiver
-carregado, a mira vai para o depósito e a Barrett continua sendo entregue.
+Ajustes em `GPS_Config.c`: `GEAR_RIFLE_PREFAB`, `GEAR_MAG_PREFAB`,
+`GEAR_OPTIC_PREFAB`, `GEAR_OPTIC_PREFAB_ALT` e `GEAR_MAG_COUNT` (6).
 
 Limitações: a entrega é **local** (cliente). Em partida multiplayer
 autoritativa o servidor pode rejeitar a inserção no inventário; o ideal nesse

@@ -198,17 +198,20 @@ class GPS_Config
     static const float TANK_FOLLOW_REFRESH_DISTANCE = 20.0;   // so reordena se o jogador andou isso
 
     //------------------------------------------------------------------------------------------------
-    // EQUIPAMENTO POR TECLADO (Numpad0)
+    // EQUIPAMENTO POR TECLADO (tecla "/" do numpad = KC_DIVIDE)
     //------------------------------------------------------------------------------------------------
-    // Barrett M82 do workshop 5AC2954C784671B3 (prefabs enviados pelo mod
-    // BaconBarrett). Carregador padrao da arma: 10 tiros de 12,7x99 mm M2.
+    // Fuzil NATIVO M21 SWS (vanilla, sem mod externo): Rifle_M21.et.
+    // Luneta ARTII (a luneta dedicada do M21, com reticula de longo alcance)
+    // acoplada por script no slot de otica; se nao couber, tenta a UK59 4x8.
+    // Municao exclusiva: carregador 7.62x51mm 20rnd M61 AP (perfurante).
     // Caminhos relativos: o Resource.Load resolve pelo ResourceDB, sem GUID.
-    static const ResourceName SNIPER_PREFAB = "Prefabs/Weapons/Rifles/M14/Rifle_BaconBarrettM82.et";
-    static const ResourceName SNIPER_MAG_PREFAB = "Prefabs/Weapons/Magazines/BaconM82_Magazine_M2.et";
-    static const int SNIPER_MAG_COUNT = 4;
-    // Mira Nightforce ATACR 7-35x56mm do workshop 669298777844A0C2.
-    // Carregada no slot de optica da Barrett quando o mod esta na partida.
-    static const ResourceName SNIPER_OPTIC_PREFAB = "NF ATACR 7-35/Prefabs/NF ATACR 7-35x56mm/NF_ATACR_735.et";
+    static const ResourceName GEAR_RIFLE_PREFAB = "Prefabs/Weapons/Rifles/M14/Rifle_M21.et";
+    static const ResourceName GEAR_MAG_PREFAB = "Prefabs/Weapons/Magazines/Magazine_762x51_M14_20rnd_M61_AP.et";
+    // 1 carregador vai para dentro da arma + 5 extras no colete/mochila.
+    static const int GEAR_MAG_COUNT = 6;
+    // Lunetas tentadas no slot de otica, nesta ordem (a compativel vence).
+    static const ResourceName GEAR_OPTIC_PREFAB = "Prefabs/Weapons/Attachments/Optics/Optic_ARTII/Optic_ARTII.et";
+    static const ResourceName GEAR_OPTIC_PREFAB_ALT = "Prefabs/Weapons/Attachments/Optics/UK59_4x8/Optic_UK59_4x8.et";
 
     //------------------------------------------------------------------------------------------------
     // DANCA DOS SOLDADOS IA (Numpad9)

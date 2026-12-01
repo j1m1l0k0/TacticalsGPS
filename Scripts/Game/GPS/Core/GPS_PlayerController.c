@@ -143,7 +143,7 @@ modded class SCR_PlayerController
 
     //------------------------------------------------------------------------------------------------
     // Atalhos pelo teclado numérico (NumLock ligado), sequência a partir de 0:
-    //   Numpad0 = Barrett M82, Numpad1 = bots, Numpad2 = helicópteros,
+    //   "/" do numpad = M21 SWS + M61 AP, Numpad1 = bots, Numpad2 = helicópteros,
     //   Numpad3 = tanques, Numpad4 = outros jogadores,
     //   Numpad7 = munição infinita (jogador, helicópteros e tanques),
     //   Numpad8 = liga/desliga o minimapa (inclusive em campanha),
@@ -200,7 +200,7 @@ modded class SCR_PlayerController
         m_fCommandCooldown = 0.3;
 
         if (actionName == GPS_Config.ACTION_GEAR)
-            GPS_Gear.GiveSniper(player);
+            GPS_Gear.GiveM21(player);
         else if (actionName == GPS_Config.ACTION_BOTS)
         {
             if (m_GPSBots)
