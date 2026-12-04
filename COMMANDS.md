@@ -129,7 +129,7 @@ Foguetes são repostos com `RocketEjectorMuzzleComponent.ReloadBarrel()`.
 
 ### Numpad8 — Minimap HUD
 Liga/desliga o minimapa no canto inferior esquerdo (o HUD do GPS fica no
-canto inferior direito, sem sobreposição).
+canto superior direito, sem sobreposição).
 
 - Começa **desligado** em qualquer modo (campanha inclusive). Numpad8 liga e
   desliga; ao desligar, o mapa é fechado de verdade no `SCR_MapEntity`
@@ -168,7 +168,7 @@ automaticamente após o fechamento do menu.
   sem loop pesado por frame.
 - O minimapa começa **desligado** em qualquer modo, inclusive campanha
   (`MINIMAP_DEFAULT_ON = false`); use Numpad8 para ligar e desligar. O HUD
-  (canto inferior direito) e o marcador continuam funcionando.
+  (canto superior direito) e o marcador continuam funcionando.
 
 ## Comandos de build e teste (desenvolvimento)
 

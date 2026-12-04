@@ -1,6 +1,6 @@
 # Tactical GPS — Arma Reforger
 
-GPS tático em **Enforce Script** que mostra no HUD (canto inferior direito) a
+GPS tático em **Enforce Script** que mostra no HUD (canto superior direito) a
 posição do jogador como latitude/longitude (decimal e DMS), grid de 100 m,
 altitude, rumo e velocidade — além da lista dos outros jogadores (Numpad4) e da
 linha de inimigos detectados. No mapa, o marcador laranja acompanha a posição.
@@ -30,6 +30,8 @@ TacticalGPS/
         └── GPS/
             ├── Core/
             │   ├── GPS_Config.c            # constantes e calibração
+            │   ├── GPS_Resources.c         # cache de Resource.Load (evita "Wrong GUID/name")
+            │   ├── GPS_PrefabResolver.c    # resolve prefabs pelo catálogo de entidades (com GUID)
             │   ├── GPS_InfiniteAmmo.c      # munição infinita no servidor (Numpad7)
             │   ├── GPS_VehicleProtection.c # combustível + antidano infinitos (Numpad5)
             │   └── GPS_PlayerController.c  # ponto de entrada (modded SCR_PlayerController)
@@ -38,8 +40,9 @@ TacticalGPS/
             ├── UI/
             │   ├── GPS_HUD.c               # HUD procedural (sem .layout)
             │   ├── GPS_MapMarker.c         # marcador + pontos dos outros jogadores/inimigos/bots/helicópteros
-            │   └── GPS_MiniMap.c           # minimapa estilo GTA (MapWidget)
+            │   └── GPS_MiniMap.c           # minimapa estilo GTA (moldura + seta + pontos)
             ├── Entities/
+            │   ├── GPS_AICrew.c            # tripulação IA (piloto/motorista) dos veículos
             │   ├── GPS_EnemyRadar.c        # detecção de NPCs hostis (TagSystem)
             │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
             │   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
@@ -57,7 +60,7 @@ TacticalGPS/
 |---|---|
 | **/** (numpad) | Recebe M21 SWS nativo com luneta ARTII, 1x M61 AP na arma e 5 carregadores extras |
 | **Numpad1** | Spawna 4 bots aliados no seu grupo, que obedecem aos comandos do jogo |
-| **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa |
+| **Numpad2** | Spawna um UH-1H gunship (EUA) e um Mi-8MT gunship (URSS) e marca no mapa/minimapa; com você a bordo, o piloto IA decola e voa até o objetivo marcado |
 | **Numpad3** | Spawna 3 blindados do vanilla (BTR-70, BRDM-2, M1025) com motorista tático |
 | **Numpad4** | Liga/desliga os outros jogadores: pontos ciano no mapa/minimapa + lista dentro do HUD (nome, distância, rumo) |
 | **Numpad5** | Liga/desliga combustível infinito e antidano infinito na viatura em que você está (carro, blindado, helicóptero ou barco) e nos helicópteros/blindados spawnados |
@@ -106,7 +109,7 @@ abre. Use `Add Existing` e adicione, nesta ordem:
 — já está com os dois caminhos registrados.)
 
 Depois: abra um mundo (Everon ou Arland) e dê **Play**. O HUD aparece no canto
-inferior direito (o minimapa, quando ligado pelo Numpad8, usa o canto inferior
+superior direito (o minimapa, quando ligado pelo Numpad8, usa o canto inferior
 esquerdo); abra o mapa (`M`) para ver o marcador.
 
 ### Jogo (mod local)
@@ -279,6 +282,20 @@ com o nome de cada um no mapa/minimapa **e** uma lista dentro do próprio HUD
 distância em metros e rumo relativo). O HUD também mostra sempre uma **linha
 vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
 
+**`GPS_Resources`** — cache de `Resource.Load`:
+- `Get(path)` carrega o `Resource` na primeira chamada e reutiliza nas seguintes
+  (mesmo padrão do vanilla, ex.: `SCR_ArsenalItem.m_ItemResource`).
+- Evita repetir o aviso `Wrong GUID/name` do motor a cada ordem de IA, waypoint
+  ou spawn de veículo; um caminho aparece no log no máximo uma vez por sessão.
+
+**`GPS_PrefabResolver`** — nome completo dos prefabs pelo catálogo:
+- `Resolve()` (veículo), `ResolveCharacter()` (bots/tripulação) e
+  `ResolveItem()` (armas/munição/óptica) procuram o arquivo no catálogo da
+  facção e devolvem o `ResourceName` com GUID.
+- Cache por `tipo|facção|arquivo`; se o catálogo não tiver o prefab (ou a facção
+  for desconhecida), devolve o caminho relativo original — o carregamento
+  continua funcionando.
+
 **`GPS_Georeference`**
 - `CreateDefault()` — monta a referência lendo o tamanho real do mapa.
 - `WorldToLatLon(pos, out lat, out lon)` — normaliza X/Z para `[0,1]`, trata o
@@ -310,13 +327,15 @@ vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
 - `SetShowOthers(bool)` — alternado por Numpad4.
 - `OnMapClose()` — `Recycle()` e limpa referências.
 
-**`GPS_MiniMap`** — minimapa estilo GTA:
-- `Open()` — cria os widgets e "empresta" o `SCR_MapEntity` singleton com um
-  config `MINIMAP` sem módulos nem componentes de UI.
-- `Update()` — zoom e pan aplicados **no `MapWidget`**; a seta e os pontos
-  vermelhos são desenhados num `CanvasWidget` por cima do mapa.
-- `OnGPSMapOpen()` / `OnGPSMapClose()` — o minimapa é fechado quando o mapa
-  fullscreen abre e reaberto automaticamente depois.
+**`GPS_MiniMap`** — minimapa estilo GTA (moldura + seta + pontos):
+- `Open()` — cria os widgets por script (painel + `CanvasWidget`). **Não** usa
+  `MapWidget` nem `OpenMap()`: o fundo de terreno foi removido porque
+  "emprestar" o `SCR_MapEntity` singleton derrubava o jogo (access violation).
+- `Update()` — seta do jogador girando conforme o rumo e pontos (inimigos,
+  bots, helicópteros, tanques) projetados por diferença de posição em relação
+  ao jogador, que fica no centro do quadro; ponto fora da moldura não desenha.
+- `SetVisible()` / `Close()` / `Destroy()` — Numpad8 liga/desliga; menus
+  escondem o quadro.
 
 **`GPS_EnemyRadar`** — varredura local de NPCs hostis:
 - `TagSystem.GetTagsInRange(..., ETagCategory.NameTag)` a cada 0.5 s.
@@ -325,8 +344,10 @@ vermelha** com os inimigos detectados (`INIMIGOS 3  PROX 87 m  045 N`).
 - Posições relidas a 10 Hz; pool fixo de `PolygonDrawCommand`.
 
 **`GPS_Gear`** — atalho `/` do numpad:
-- `Resource.Load()` com caminhos relativos (vanilla, sem GUID), `SpawnEntityPrefab()`
-  e `SCR_InventoryStorageManagerComponent` para entregar o **M21 SWS** nativo.
+- `GPS_PrefabResolver.ResolveItem()` descobre o nome completo (com GUID) do fuzil,
+  do carregador e da luneta no catálogo de itens da facção;
+  `GPS_Resources.Get()` carrega o `Resource` uma única vez por caminho (sem
+  repetir o aviso `Wrong GUID/name`).
 - Luneta **ARTII** acoplada no slot de óptica via `AttachmentSlotComponent.CanSetAttachment()`.
 - `CharacterControllerComponent.ReloadWeaponWith()` coloca 1x **M61 AP** dentro da
   arma; `TryEquipRightHandItem()` equipa na mão; `BaseMagazineComponent.SetAmmoCount()`
@@ -437,13 +458,15 @@ ao desligar. Sem `crash.log` e nenhum `SCRIPT (E)` do mod.
   `SetTextVisible()`, `Activate()`
 - `WorkspaceWidget` — `CreateWidget(WidgetType, WidgetFlags, Color, int, Widget)`,
   `DPIScale()`, `DPIUnscale()`
-- `MapWidget` — `SetZoom()`, `PixelPerUnit()`, `SetOffsetPx()`, `GetScreenSize()`
 - `CanvasWidget` — `SetDrawCommands()`, `GetScreenSize()`
 - `FrameSlot` — `SetAnchorMin/Max()`, `SetPos()`, `SetSize()`
 - `TextWidget` — `SetText()`, `SetExactFontSize()`, `SetBold()`, `SetShadow()`
 - `PolygonDrawCommand` / `LineDrawCommand` — `m_iColor`, `m_fWidth`,
   `m_Vertices`
 - `TagSystem` — `GetTagsInRange(..., ETagCategory.NameTag)`
+- `SCR_MapMarkerManagerComponent` — `GetInstance()`, `GetStaticMarkers()`,
+  `GetDisabledMarkers()`; `SCR_MapMarkerBase` — `GetType()`, `GetMarkerOwnerID()`,
+  `GetWorldPos(int[2])`
 - `SCR_CharacterControllerComponent` — `GetLifeState()`
 - `Debug` — `KeyState()`, `ClearKey()`
 - `Resource.Load()`, `GetGame().SpawnEntityPrefab()`,
@@ -460,58 +483,34 @@ ao desligar. Sem `crash.log` e nenhum `SCRIPT (E)` do mod.
 
 ## Minimapa HUD (branch `map`)
 
-Minimapa retangular no canto inferior esquerdo (o HUD fica no canto inferior
-direito, sem sobreposição), estilo da imagem de referência:
+Minimapa retangular no canto inferior esquerdo (o HUD fica no canto superior
+direito, sem sobreposição):
 
-- fundo com o **mapa real do mundo** (`MapWidget` alimentado pelo `MapEntity`
-  do jogo, não uma textura estática);
-- seta branca do jogador no centro, girada conforme o rumo;
-- indicador `N`, moldura escura e três barras coloridas na base.
+- **moldura + canvas**: um `PanelWidget` escuro semi-transparente com uma
+  `CanvasWidget` por cima, onde a borda branca, a seta e os pontos são
+  desenhados por script;
+- **seta branca** do jogador no centro, girada conforme o rumo;
+- **pontos**: inimigos (vermelhos), bots aliados (verdes), helicópteros
+  (amarelos) e blindados (laranja).
 
-Funcionamento:
+Não existe `MapWidget` nem `OpenMap()` nesta versão. O fundo com o terreno foi
+removido de propósito: "emprestar" o `SCR_MapEntity` singleton — e principalmente
+chamar zoom/pan nativo dele — derrubava o jogo com access violation
+(`0x20` / leitura em `0xffffffffffffffff`, reproduzido em 1.9.0.42). A projeção
+dos pontos usa apenas a diferença de posição em relação ao jogador, que fica no
+centro do quadro; ponto fora da moldura não é desenhado.
 
 - `GPS/UI/GPS_MiniMap.c` cria todos os widgets por script (sem `.layout` e sem GUID).
-- `SCR_MapEntity.SetupMapConfig(EMapEntityMode.MINIMAP, ...)` reaproveita o
-  config de mapa do GameMode, removendo módulos e componentes de UI para não
-  infiltrar compasso/grade/marcadores no minimapa.
-- `OpenMap()` abre o mapa; depois disso **nunca** chamamos
-  `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` nem
-  `WorldToScreenCustom()`. Essas chamadas disparam eventos nativos que
-  derrubavam o jogo com `Access violation ... at 0x20`.
-- Zoom e pan são aplicados direto no `MapWidget` (`SetZoom()` e
-  `SetOffsetPx()`). A projeção dos inimigos usa só a diferença de posição em
-  relação ao jogador, que fica no centro.
-- O `MapEntity` é um singleton: quando o mapa fullscreen abre, o minimapa é
-  fechado pelo vanilla e reaberto automaticamente após o fechamento do menu.
-- O minimapa pode ser ligado/desligado com **Numpad8**. Ele começa **desligado**
-  em qualquer modo de jogo (inclusive campanha) — assim não abre sozinho um
-  mapa na tela; ao desligar, o mod chama `CloseMap()` de verdade (só esconder o
-  widget deixava o `SCR_MapEntity` preso com o mapa aberto). A primeira abertura
-  espera o atraso configurado para o mapa do jogo inicializar.
-- `Size()`/`Offset()` do mapa são lidos uma única vez, na abertura.
-- Tudo segue o mesmo throttle de 10 Hz do restante do GPS; sem loop por frame.
+- `Numpad8` liga/desliga. Começa **desligado** em qualquer modo de jogo
+  (inclusive campanha), controlado por `MINIMAP_DEFAULT_ON`. Ao desligar, o
+  quadro é escondido — não há mapa do jogo aberto para fechar.
+- O tick de `Update()` segue o mesmo throttle de 10 Hz do restante do GPS; sem
+  loop por frame.
+- A seta e os pontos são comandos de canvas persistentes (`ref`), atualizados
+  por posição — sem recriar widgets a cada tick.
 
 Ajustes em `GPS_Config.c`: `MINIMAP_W`, `MINIMAP_H`, `MINIMAP_BORDER`,
-`MINIMAP_BARS_H`, `MINIMAP_ZOOM_PPU` (pixels por metro) e
-`MINIMAP_ARROW_SCALE`.
-
-### Numpad8 — ligar/desligar minimapa
-
-A tecla inverte `m_bMiniMapEnabled` no controlador:
-
-- Começa **desligado** em qualquer modo (campanha inclusive), controlado por
-  `MINIMAP_DEFAULT_ON` em `GPS_Config.c`. Numpad8 liga e desliga; ao desligar o
-  mapa é fechado no singleton (`CloseMap()`), não apenas escondido.
-
-O modo campanha deixou de ser bloqueado porque o zoom perigoso
-(`SCR_MapEntity.SetZoom()`/`ZoomChange()`) foi removido: o minimapa usa apenas
-`MapWidget.SetZoom()`, que não derruba o jogo. A abertura continua respeitando
-o atraso de 3 s e a checagem de menu aberto.
-
-Validação: 0 erros de script e teste de runtime reproduzível com missão
-CombatOps (entidade controlada + minimapa aberto) sem crash por 60 s. A
-conferência visual final (enquadramento e pontos) depende de uma sessão de jogo
-real.
+`MINIMAP_ZOOM_PPU` (pixels por metro) e `MINIMAP_ARROW_SCALE`.
 
 ---
 
@@ -607,12 +606,25 @@ BIS (*Arma Reforger:Assets*): `UH1H_armed_gunship_HE.et` e
   grupo entram (até `HELI_BOARD_MAX_WAIT` segundos de tolerância), com um atraso
   de `HELI_TAKEOFF_DELAY` segundos. A decolagem é uma ordem enviada ao servidor,
   que cria um waypoint de movimento para o grupo do piloto.
+- **Objetivo marcado:** com o voo iniciado, o cliente lê o marcador de mapa mais
+  próximo de você (custom, militar ou de reconhecimento, só do próprio jogador)
+  em `SCR_MapMarkerManagerComponent`, soma `HELI_OBJECTIVE_ALTITUDE` metros acima
+  do solo e manda a posição ao servidor por RPC. O servidor substitui o rumo
+  aleatório da decolagem por um waypoint de movimento até o objetivo. A cada
+  `HELI_OBJECTIVE_INTERVAL` segundos o marcador é relido; se ele se moveu mais de
+  `HELI_OBJECTIVE_REFRESH` metros, o piloto recebe a nova ordem. Sem marcador, o
+  voo continua no rumo aleatório (`HELI_WANDER_DISTANCE`).
+- Se você assumir o assento de piloto, o piloto IA é liberado; ao desembarcar,
+  ele é chamado de volta ao assento (`HELI_REBOARD_RETRY`) e retoma o voo até o
+  objetivo.
 - A posição é relida a cada tick, então o marcador acompanha o helicóptero se ele se mover.
 - No minimapa e no mapa fullscreen aparecem como **pontos amarelos**.
 - Ajustes em `GPS_Config.c`: `HELI_PREFAB_US`, `HELI_PREFAB_USSR`, `HELI_COUNT`,
   `HELI_SPAWN_RADIUS`, `HELI_SPAWN_HEIGHT_OFFSET`, `HELI_PILOT_PREFAB_US`,
   `HELI_PILOT_PREFAB_USSR`, `HELI_TAKEOFF_DELAY`, `HELI_BOARD_MAX_WAIT`,
-  `HELI_DOT_RADIUS`, `HELI_DOT_RADIUS_MAP`.
+  `HELI_WANDER_DISTANCE`, `HELI_OBJECTIVE_INTERVAL`, `HELI_OBJECTIVE_REFRESH`,
+  `HELI_OBJECTIVE_RADIUS`, `HELI_OBJECTIVE_ALTITUDE`, `HELI_DOT_RADIUS`,
+  `HELI_DOT_RADIUS_MAP`.
 
 Troque os prefabs em `GPS_Config.c` se quiser outras variantes (por exemplo
 `UH1H_armed.et` ou `Mi8MT_armed.et`).

@@ -2,21 +2,18 @@
 // GPS_MiniMap.c
 // Minimapa estilo GTA no canto da tela.
 //
-// O fundo NAO e uma textura: e o MapWidget do proprio jogo, alimentado pelo
-// MapEntity global (GetGame().GetMapManager()). Nos "emprestamos" essa entidade
-// com um MapConfiguration no modo MINIMAP, sem modulos nem componentes de UI.
+// Versao atual: MOLDURA + CANVAS. Nao existe MapWidget nem OpenMap(): o fundo
+// de terreno foi removido de proposito porque "emprestar" o MapEntity singleton
+// — e principalmente qualquer chamada nativa de zoom/pan dele — derrubava o
+// jogo com access violation (0x20 / leitura em 0xffffffffffffffff, reproduzido
+// em 1.9.0.42).
 //
-// IMPORTANTE: depois de aberto, NAO chamamos SCR_MapEntity.SetZoom(),
-// ZoomChange(), SetPan() nem WorldToScreenCustom(). Esses metodos disparam
-// eventos/globais nativos que derrubam o jogo quando o MapEntity singleton e
-// usado desta forma (access violation em 0x20, reproduzido em 1.9.0.42).
-// Zoom e pan sao aplicados diretamente no MapWidget, e a projecao dos pontos
-// e feita com a mesma aritmetica vanilla (Y invertido).
+// O que aparece: borda branca, seta do jogador girando conforme o rumo e
+// pontos (inimigos vermelhos, bots verdes, helicopteros amarelos, tanques
+// laranja) projetados por DIFERENCA de posicao em relacao ao jogador, que
+// fica no centro do quadro. Ponto fora da moldura nao e desenhado.
 //
-// Quando o mapa fullscreen abre, o vanilla fecha o nosso mapa (e um singleton).
-// O controlador detecta o OnMapClose e reabre o minimapa depois que o menu fecha.
-//
-// Sem .layout, sem GUID e sem textura externa.
+// Sem .layout, sem GUID, sem textura externa e sem tocar no singleton do mapa.
 //------------------------------------------------------------------------------------------------
 
 class GPS_MiniMap
@@ -112,7 +109,7 @@ class GPS_MiniMap
         int mapW = w - b * 2;
         int mapH = h - b * 2 - GPS_Config.MINIMAP_BARS_H - 6;
 
-        // Moldura: canto inferior esquerdo (o HUD do GPS usa o canto inferior
+        // Moldura: canto inferior esquerdo (o HUD do GPS usa o canto superior
         // direito, entao nao ha sobreposicao quando os dois estao ligados).
         m_wRoot = ws.CreateWidget(WidgetType.PanelWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.04, 0.05, 0.04, 0.92), 0);
         if (!m_wRoot)

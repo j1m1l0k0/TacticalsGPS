@@ -21,6 +21,13 @@ class GPS_Helicopters
     protected ref array<float> m_aBoardWait;
     protected ref array<bool> m_aFlightStarted;
     protected ref array<bool> m_aPlayerPiloting;
+    // Temporizador de reembarque do piloto IA (-1 = inativo): depois que o
+    // jogador devolve o helicoptero, o piloto ejetado precisa voltar ao assento.
+    protected ref array<float> m_aReboardTimer;
+    // Objetivo marcado no mapa: ultimo alvo enviado ao servidor e temporizador
+    // da proxima verificacao do marcador do jogador.
+    protected ref array<vector> m_aObjectiveTarget;
+    protected ref array<float> m_aObjectiveTimer;
     protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
 
@@ -92,13 +99,15 @@ class GPS_Helicopters
     {
         if (index < 0 || index >= m_aFlightStarted.Count())
             return;
-        if (m_aFlightStarted[index])
-            return;
 
         if (!m_aPlayerPiloting)
             m_aPlayerPiloting = new array<bool>();
         while (m_aPlayerPiloting.Count() <= index)
             m_aPlayerPiloting.Insert(false);
+        if (!m_aReboardTimer)
+            m_aReboardTimer = new array<float>();
+        while (m_aReboardTimer.Count() <= index)
+            m_aReboardTimer.Insert(-1);
 
         // Jogador no assento de PILOTO: ele assume o controle. Nao ha decolagem
         // automatica nem ordem ao grupo; avisa o servidor para liberar a
@@ -110,6 +119,7 @@ class GPS_Helicopters
 
             m_aPlayerPiloting[index] = true;
             m_aFlightStarted[index] = true;
+            m_aReboardTimer[index] = -1; // cancela reembarque pendente
 
             if (index < m_aGroupIds.Count())
             {
@@ -119,7 +129,49 @@ class GPS_Helicopters
             }
             return;
         }
-        m_aPlayerPiloting[index] = false;
+
+        // Jogador estava pilotando e desembarcou: o piloto IA foi ejetado
+        // quando ele assumiu, entao pede para ele voltar ao assento.
+        if (m_aPlayerPiloting[index])
+        {
+            m_aPlayerPiloting[index] = false;
+            RequestReboard(index, heli);
+            return;
+        }
+
+        // Reforca o reembarque enquanto o assento do piloto ficar vazio. Quando
+        // ele volta, retoma o voo: o jogador devolveu o controle e pode ter
+        // desembarcado, entao o piloto segue para o objetivo marcado (ou mantem
+        // a posicao se nao houver marcador).
+        if (m_aReboardTimer[index] >= 0)
+        {
+            if (!GPS_AICrew.IsCrewOccupying(heli, player))
+            {
+                m_aReboardTimer[index] = m_aReboardTimer[index] - dt;
+                if (m_aReboardTimer[index] <= 0)
+                    RequestReboard(index, heli);
+                return;
+            }
+
+            m_aReboardTimer[index] = -1;
+            m_aFlightStarted[index] = true;
+            m_aBoardedTimer[index] = -1;
+            if (index < m_aBoardWait.Count())
+                m_aBoardWait[index] = 0;
+            // Novo voo: a ordem anterior para o objetivo foi limpa junto com os
+            // waypoints, entao o alvo sera reenviado na proxima verificacao.
+            if (m_aObjectiveTarget && index < m_aObjectiveTarget.Count())
+                m_aObjectiveTarget[index] = { 0, 0, 0 };
+            if (m_aObjectiveTimer && index < m_aObjectiveTimer.Count())
+                m_aObjectiveTimer[index] = 0;
+        }
+
+        // Voo normal ja iniciado: mantem o piloto indo ate o objetivo marcado.
+        if (m_aFlightStarted[index])
+        {
+            UpdateObjective(index, heli, player, dt);
+            return;
+        }
 
         if (!IsPlayerInside(heli, player))
         {
@@ -164,6 +216,143 @@ class GPS_Helicopters
     }
 
     //------------------------------------------------------------------------------------------------
+    // Mantem o piloto IA voando ate o objetivo marcado pelo jogador no mapa.
+    // O marcador e lido no cliente (SCR_MapMarkerManagerComponent) e enviado ao
+    // servidor por RPC; a ordem so e refeita quando o alvo muda de verdade, para
+    // nao recriar o waypoint a cada tick.
+    protected void UpdateObjective(int index, IEntity heli, IEntity player, float dt)
+    {
+        if (!m_aObjectiveTimer)
+            m_aObjectiveTimer = new array<float>();
+        while (m_aObjectiveTimer.Count() <= index)
+            m_aObjectiveTimer.Insert(0);
+        if (!m_aObjectiveTarget)
+            m_aObjectiveTarget = new array<vector>();
+        while (m_aObjectiveTarget.Count() <= index)
+            m_aObjectiveTarget.Insert({ 0, 0, 0 });
+
+        m_aObjectiveTimer[index] = m_aObjectiveTimer[index] - dt;
+        if (m_aObjectiveTimer[index] > 0)
+            return;
+        m_aObjectiveTimer[index] = GPS_Config.HELI_OBJECTIVE_INTERVAL;
+
+        vector target;
+        if (!GetMarkedObjective(player, heli, target))
+            return;
+
+        // So reordena se o alvo se moveu o suficiente (ou se e a primeira vez).
+        if (vector.DistanceSqXZ(m_aObjectiveTarget[index], target) < GPS_Config.HELI_OBJECTIVE_REFRESH * GPS_Config.HELI_OBJECTIVE_REFRESH)
+            return;
+
+        m_aObjectiveTarget[index] = target;
+
+        if (!m_aGroupIds || index >= m_aGroupIds.Count())
+            return;
+
+        RplId groupId = m_aGroupIds[index];
+        if (!groupId || !groupId.IsValid() || !m_Controller)
+            return;
+
+        m_Controller.RequestHeliObjective(groupId, target);
+        Print("GPS HELI: piloto IA indo ate o objetivo marcado.");
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Le o marcador de mapa mais proximo do jogador (custom, militar ou de
+    // reconhecimento) e devolve a posicao de voo sobre ele. Marcadores de outro
+    // jogador sao ignorados. Sem marcador, devolve false e o voo segue o rumo
+    // aleatorio da decolagem.
+    protected bool GetMarkedObjective(IEntity player, IEntity heli, out vector target)
+    {
+        target = { 0, 0, 0 };
+
+        SCR_MapMarkerManagerComponent markerMgr = SCR_MapMarkerManagerComponent.GetInstance();
+        if (!markerMgr)
+            return false;
+
+        PlayerController controller = GetGame().GetPlayerController();
+        if (!controller)
+            return false;
+
+        int localId = controller.GetPlayerId();
+        vector nearOrigin = { 0, 0, 0 };
+        if (player)
+            nearOrigin = player.GetOrigin();
+        else if (heli)
+            nearOrigin = heli.GetOrigin();
+
+        SCR_MapMarkerBase best = null;
+        float bestDistSq = float.MAX;
+
+        array<SCR_MapMarkerBase> markers = new array<SCR_MapMarkerBase>();
+        foreach (SCR_MapMarkerBase active : markerMgr.GetStaticMarkers())
+            markers.Insert(active);
+        // Marcadores fora do quadro visivel do mapa ficam desabilitados (nao
+        // desenhados), mas continuam validos como objetivo.
+        foreach (SCR_MapMarkerBase disabled : markerMgr.GetDisabledMarkers())
+            markers.Insert(disabled);
+        foreach (SCR_MapMarkerBase marker : markers)
+        {
+            if (!marker)
+                continue;
+            if (marker.GetMarkerOwnerID() != localId)
+                continue;
+
+            SCR_EMapMarkerType type = marker.GetType();
+            if (type != SCR_EMapMarkerType.PLACED_CUSTOM
+                && type != SCR_EMapMarkerType.PLACED_MILITARY
+                && type != SCR_EMapMarkerType.PLACED_RECON)
+                continue;
+
+            int worldPos[2];
+            marker.GetWorldPos(worldPos);
+            vector markerPos = { worldPos[0], 0, worldPos[1] };
+
+            float distSq = vector.DistanceSqXZ(nearOrigin, markerPos);
+            if (distSq >= bestDistSq)
+                continue;
+
+            bestDistSq = distSq;
+            best = marker;
+        }
+
+        if (!best)
+            return false;
+
+        int pos[2];
+        best.GetWorldPos(pos);
+
+        float y = 0;
+        BaseWorld world = GetGame().GetWorld();
+        if (world)
+            y = world.GetSurfaceY(pos[0], pos[1]) + GPS_Config.HELI_OBJECTIVE_ALTITUDE;
+
+        target = { pos[0], y, pos[1] };
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Pede ao servidor o reembarque do piloto IA e arma o temporizador de
+    // reforco ate o assento ser ocupado de novo.
+    protected void RequestReboard(int index, IEntity heli)
+    {
+        m_aReboardTimer[index] = GPS_Config.HELI_REBOARD_RETRY;
+
+        if (!m_aGroupIds || index >= m_aGroupIds.Count())
+            return;
+
+        RplId groupId = m_aGroupIds[index];
+        if (!groupId || !groupId.IsValid())
+            return;
+
+        RplComponent heliRpl = RplComponent.Cast(heli.FindComponent(RplComponent));
+        if (!heliRpl || !m_Controller)
+            return;
+
+        m_Controller.RequestCrewReboard(groupId, heliRpl.Id());
+    }
+
+    //------------------------------------------------------------------------------------------------
     protected bool IsPlayerInside(IEntity heli, IEntity player)
     {
         if (!player)
@@ -198,6 +387,9 @@ class GPS_Helicopters
         m_aBoardWait = new array<float>();
         m_aFlightStarted = new array<bool>();
         m_aPlayerPiloting = new array<bool>();
+        m_aReboardTimer = new array<float>();
+        m_aObjectiveTarget = new array<vector>();
+        m_aObjectiveTimer = new array<float>();
 
         if (m_Controller)
             m_Controller.RequestHelisSpawn();
@@ -218,6 +410,9 @@ class GPS_Helicopters
         m_aBoardWait = new array<float>();
         m_aFlightStarted = new array<bool>();
         m_aPlayerPiloting = new array<bool>();
+        m_aReboardTimer = new array<float>();
+        m_aObjectiveTarget = new array<vector>();
+        m_aObjectiveTimer = new array<float>();
         int count = 0;
         if (m_aHeliIds)
             count = m_aHeliIds.Count();
@@ -227,6 +422,9 @@ class GPS_Helicopters
             m_aBoardWait.Insert(0);
             m_aFlightStarted.Insert(false);
             m_aPlayerPiloting.Insert(false);
+            m_aReboardTimer.Insert(-1);
+            m_aObjectiveTarget.Insert({ 0, 0, 0 });
+            m_aObjectiveTimer.Insert(0);
         }
 
         Resolve();
@@ -272,7 +470,7 @@ class GPS_Helicopters
             if (prefabName == "")
                 continue;
 
-            Resource heliRes = Resource.Load(prefabName);
+            Resource heliRes = GPS_Resources.Get(prefabName);
             if (!heliRes || !heliRes.IsValid())
                 continue;
 
@@ -330,6 +528,10 @@ class GPS_Helicopters
         m_aBoardedTimer = null;
         m_aBoardWait = null;
         m_aFlightStarted = null;
+        m_aPlayerPiloting = null;
+        m_aReboardTimer = null;
+        m_aObjectiveTarget = null;
+        m_aObjectiveTimer = null;
         m_Controller = null;
         m_bSpawned = false;
     }

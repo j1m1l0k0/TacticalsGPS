@@ -4,7 +4,7 @@ Instruções para agentes de código que trabalham neste repositório.
 
 ## Objetivo
 
-Mod de Enforce Script para Arma Reforger que mostra no HUD (canto inferior
+Mod de Enforce Script para Arma Reforger que mostra no HUD (canto superior
 direito) e no mapa: latitude/longitude (decimal e DMS), grid de 100 m, altitude,
 rumo e velocidade, lista dos outros jogadores (Numpad4) e linha de inimigos no
 HUD. Inclui ainda minimapa estilo GTA, pontos vermelhos de NPCs inimigos, pontos
@@ -50,7 +50,7 @@ Scripts/Game/GPS/
 │   ├── GPS_AICrew.c            # tripulação IA (piloto/motorista) dos veículos
 │   ├── GPS_EnemyRadar.c        # varredura de NPCs hostis
 │   ├── GPS_Bots.c              # equipe de bots aliados (Numpad1)
-│   ├── GPS_Helicopters.c       # spawn e marcação de helicópteros (Numpad2)
+│   ├── GPS_Helicopters.c       # spawn, piloto IA e voo até o objetivo marcado (Numpad2)
 │   ├── GPS_Tanks.c             # spawn e marcação de tanques (Numpad3)
 │   └── GPS_Dance.c             # dança dos soldados IA (Numpad9)
 └── Gear/
@@ -78,26 +78,19 @@ Scripts/Game/GPS/
 
 ## Armadilhas conhecidas (não repetir)
 
-1. **Minimapa:** depois de `OpenMap()`, **nunca** chamar
-   `SCR_MapEntity.SetZoom()`, `ZoomChange()`, `SetPan()` ou
-   `WorldToScreenCustom()`. Isso derruba o jogo com
-   `Access violation ... at 0x20` (reproduzido em 1.9.0.42).
-   Zoom e pan devem ser aplicados direto no `MapWidget`
-   (`SetZoom`, `SetOffsetPx`), e a projeção dos pontos é feita por diferença
-   de posição em relação ao jogador.
-2. `SCR_MapEntity` é singleton: abrir o mapa fullscreen fecha o minimapa.
-   O controlador reabre o minimapa após o fechamento do menu.
-3. `OpenMap()` não deve ser chamado enquanto um menu estiver aberto.
-   Em campanha o minimapa também pode ficar ligado (`MINIMAP_DEFAULT_ON = true`)
-   porque o singleton também pertence ao mapa estratégico. O padrão é
-   **desligado** (`MINIMAP_DEFAULT_ON = false`, Numpad8 liga); ao desligar, chame
-   `GPS_MiniMap.Close()` (fecha o `CloseMap()` no singleton) — só esconder o widget
-   deixava o mapa aberto preso na tela. O bloqueio total foi
-   removido depois que o zoom perigoso foi trocado por `MapWidget.SetZoom()`; ainda assim
-   mantenha o atraso de 8 s antes da primeira abertura, exija
-   `SCR_MapEntity.GetMapSizeX/Y() > 0` e leia `Size()`/`Offset()` só uma vez —
-   abrir durante a carga (pior com mods adicionais) derrubava o jogo com AV em
-   `0x20`.
+1. **Minimapa sem MapEntity:** o minimapa atual é moldura + `CanvasWidget` e
+   **não** chama `SCR_MapEntity.SetupMapConfig()`/`OpenMap()`. "Emprestar" o
+   singleton — e principalmente `SetZoom()`, `ZoomChange()`, `SetPan()` ou
+   `WorldToScreenCustom()` — derrubou o jogo com `Access violation ... at 0x20`
+   (reproduzido em 1.9.0.42). A projeção dos pontos é por diferença de posição
+   em relação ao jogador, que fica no centro do quadro.
+2. `SCR_MapEntity` é singleton do mapa fullscreen; o minimapa atual não abre o
+   mapa, então não interfere nele. Não reintroduza a reabertura do minimapa em
+   `OnMapClose` sem necessidade.
+3. **Numpad8** só mostra/esconde o quadro (`MINIMAP_DEFAULT_ON = false`); não há
+   `CloseMap()` no minimapa atual. Se um dia voltar a usar `MapWidget`, mantenha
+   o atraso antes da primeira abertura, exija `GetMapSizeX/Y() > 0`, leia
+   `Size()`/`Offset()` uma única vez e inclua o flag `LEGEND_SCALE` (item 12).
 4. A entrega de arma por "/" do numpad é **local**; servidores autoritativos podem
    rejeitar a inserção no inventário. Para multiplayer, mover para RPC no server.
 5. Workbench empacota tudo que estiver na raiz do gproj. Use o staging
@@ -133,12 +126,12 @@ Scripts/Game/GPS/
    `Math.Sin`/`Math.Cos` com parâmetros sorteados por soldado e aplicado como
    entrada ao `CharacterController`. Chame `SetUnconscious(false)` ao
    iniciar/parar.
-12. **Minimapa/MapWidget:** o `MapWidget` criado por script precisa do flag
-    `EMapOtherComponents.LEGEND_SCALE` no `MapConfiguration`. É ele que
+12. **Se voltar a usar `MapWidget`:** o `MapWidget` criado por script precisa do
+    flag `EMapOtherComponents.LEGEND_SCALE` no `MapConfiguration`. É ele que
     inicializa a fonte usada pela régua de escala (`%0.0f m`). Zerar
     `OtherComponents` deixa a fonte nula e o engine cai com access violation
     em `0x20` ao desenhar a escala (leitura de `[MapWidget+0x190]` no
-    `MapWidget::vfunc[35]`). Mantenha `LEGEND_SCALE` no minimapa.
+    `MapWidget::vfunc[35]`). O minimapa atual não usa `MapWidget`.
 13. **Combustível/antidano (Numpad5):** `BaseFuelNode.SetFuel()` e
     `DamageManagerComponent.EnableDamageHandling()` só funcionam no **master**,
     então a proteção é aplicada no servidor via RPC (`GPS_VehicleProtection`).
@@ -155,6 +148,14 @@ Scripts/Game/GPS/
     caminho) e manda uma mensagem `GetIn` por soldado, preenchendo torres antes
     da carga. O piloto IA espera até `HELI_BOARD_MAX_WAIT` segundos pelos bots.
     O grupo entra em `FIRE_AT_WILL` ao embarcar (`SetCombatReady`).
+15. **Objetivo do helicóptero:** o marcador é lido **no cliente** com
+    `SCR_MapMarkerManagerComponent.GetInstance()` — `GetStaticMarkers()` +
+    `GetDisabledMarkers()` (marcador fora do quadro do mapa fica desabilitado,
+    mas continua válido), filtrando `GetMarkerOwnerID() == jogador local` e os
+    tipos `PLACED_CUSTOM`/`PLACED_MILITARY`/`PLACED_RECON`. `GetWorldPos()` devolve
+    X e Z inteiros (`{x, 0, z}`). O alvo (solo + `HELI_OBJECTIVE_ALTITUDE`) vai ao
+    servidor por RPC e vira `MoveGroupTo()`; `DriveTo()` (ponto aleatório) é só
+    o fallback sem marcador.
 
 ## Build e validação
 
@@ -215,8 +216,10 @@ Ao testar, verificar:
 - nenhum `crash.log` na pasta de logs mais recente;
 - nenhum `SCRIPT (E)` no `script.log`/`error.log`;
 - `GPS` aparece no HUD e no mapa;
-- minimapa centralizado, seta girando e pontos vermelhos visíveis;
+- minimapa (moldura + seta) no canto inferior esquerdo, seta girando e pontos visíveis;
 - linha vermelha no HUD com `INIMIGOS n  PROX ...` quando há NPC hostil perto;
+- Numpad2 spawna os dois helicópteros; ao embarcar, o piloto IA decola e voa na
+  direção do marcador colocado no mapa;
 - "/" do numpad entrega o M21; Numpad4 alterna pontos ciano e a lista no HUD (NumLock ligado);
   Numpad5 liga o combustível/antidano infinitos (título do HUD muda para `VEIC INF`,
   tanque cheio e viatura imune a tiros/colisão);

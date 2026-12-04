@@ -316,9 +316,23 @@ modded class SCR_PlayerController
     }
 
     //------------------------------------------------------------------------------------------------
+    // Objetivo marcado no mapa: o piloto IA voa ate o ponto indicado.
+    void RequestHeliObjective(RplId groupId, vector target)
+    {
+        Rpc(RPC_GPS_HeliObjective, groupId, target);
+    }
+
+    //------------------------------------------------------------------------------------------------
     void RequestVehicleTakeover(RplId groupId)
     {
         Rpc(RPC_GPS_VehicleTakeover, groupId);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Reembarque do motorista/piloto IA depois que o jogador devolve o veiculo.
+    void RequestCrewReboard(RplId groupId, RplId vehicleId)
+    {
+        Rpc(RPC_GPS_CrewReboard, groupId, vehicleId);
     }
 
     //------------------------------------------------------------------------------------------------
@@ -465,6 +479,21 @@ modded class SCR_PlayerController
 
     //------------------------------------------------------------------------------------------------
     [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_HeliObjective(RplId groupId, vector target)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        if (!group)
+            return;
+
+        // Substitui o rumo aleatorio da decolagem pelo objetivo marcado.
+        GPS_AICrew.MoveGroupTo(group, target, GPS_Config.HELI_OBJECTIVE_RADIUS);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
     protected void RPC_GPS_VehicleTakeover(RplId groupId)
     {
         if (!Replication.IsServer())
@@ -480,6 +509,21 @@ modded class SCR_PlayerController
             player = pm.GetPlayerControlledEntity(GetPlayerId());
 
         GPS_AICrew.ReleaseVehicleControl(group, player);
+    }
+
+    //------------------------------------------------------------------------------------------------
+    [RplRpc(RplChannel.Reliable, RplRcver.Server)]
+    protected void RPC_GPS_CrewReboard(RplId groupId, RplId vehicleId)
+    {
+        if (!Replication.IsServer())
+            return;
+
+        SCR_AIGroup group = SCR_AIGroup.Cast(GPS_AICrew.ResolveEntity(groupId));
+        IEntity vehicle = GPS_AICrew.ResolveEntity(vehicleId);
+        if (!group || !vehicle)
+            return;
+
+        GPS_AICrew.OrderDriverBoard(group, vehicle);
     }
 
     //------------------------------------------------------------------------------------------------

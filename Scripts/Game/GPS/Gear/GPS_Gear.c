@@ -29,6 +29,13 @@ class GPS_Gear
         if (!player)
             return false;
 
+        // Faccao do jogador: usada para resolver os prefabs pelo catalogo de
+        // itens (nome completo com GUID, sem aviso "Wrong GUID/name" no log).
+        SCR_Faction faction = null;
+        SCR_ChimeraCharacter ch = SCR_ChimeraCharacter.Cast(player);
+        if (ch)
+            faction = SCR_Faction.Cast(ch.GetFaction());
+
         SCR_InventoryStorageManagerComponent inv = SCR_InventoryStorageManagerComponent.Cast(player.FindComponent(SCR_InventoryStorageManagerComponent));
         if (!inv)
         {
@@ -83,10 +90,11 @@ class GPS_Gear
         // VERIFICACAO DE SEGURANCA: se o caminho antigo da Barrett (mod externo)
         // ainda estiver referenciado em algum lugar, o Resource.Load falha aqui
         // e a gente sai sem spawnar nada (evita NULL pointer no SpawnEntityPrefab).
-        Resource res = Resource.Load(GPS_Config.GEAR_RIFLE_PREFAB);
+        ResourceName riflePrefab = GPS_PrefabResolver.ResolvePrefab(EEntityCatalogType.ITEM, faction, GPS_Config.GEAR_RIFLE_PREFAB);
+        Resource res = GPS_Resources.Get(riflePrefab);
         if (!res || !res.IsValid())
         {
-            Print("GPS GEAR: prefab do fuzil invalido: " + GPS_Config.GEAR_RIFLE_PREFAB);
+            Print("GPS GEAR: prefab do fuzil invalido: " + riflePrefab);
             return false;
         }
 
@@ -115,12 +123,12 @@ class GPS_Gear
 
         // Luneta potente no slot de otica (vem antes da municao para a arma
         // ja estar pronta quando o carregador entrar).
-        GiveOptic(inv, weapon, player);
+        GiveOptic(inv, weapon, player, faction);
 
         // 6 carregadores M61 AP no inventario; o primeiro vai para DENTRO da
         // arma (com retry, porque TryEquipRightHandItem leva alguns frames para
         // a arma aparecer em GetCurrentItemInHands()).
-        IEntity firstMag = GiveMagazines(inv, player);
+        IEntity firstMag = GiveMagazines(inv, player, faction);
         if (firstMag)
             GetGame().GetCallqueue().CallLater(TryLoadMagIntoWeapon, 400, false, controller, weapon, firstMag, 10);
 
@@ -180,12 +188,13 @@ class GPS_Gear
     // Spawna GEAR_MAG_COUNT carregadores 7.62x51mm M61 AP cheios no inventario do
     // jogador (colete/mochila). Retorna o PRIMEIRO carregador inserido, que o
     // chamador manda para dentro da arma via TryLoadMagIntoWeapon.
-    protected static IEntity GiveMagazines(InventoryStorageManagerComponent inv, IEntity player)
+    protected static IEntity GiveMagazines(InventoryStorageManagerComponent inv, IEntity player, SCR_Faction faction)
     {
-        Resource res = Resource.Load(GPS_Config.GEAR_MAG_PREFAB);
+        ResourceName magPrefab = GPS_PrefabResolver.ResolvePrefab(EEntityCatalogType.ITEM, faction, GPS_Config.GEAR_MAG_PREFAB);
+        Resource res = GPS_Resources.Get(magPrefab);
         if (!res || !res.IsValid())
         {
-            Print("GPS GEAR: prefab do carregador M61 AP invalido: " + GPS_Config.GEAR_MAG_PREFAB);
+            Print("GPS GEAR: prefab do carregador M61 AP invalido: " + magPrefab);
             return null;
         }
 
@@ -222,11 +231,11 @@ class GPS_Gear
     // Acopla a luneta no slot de otica da arma. Tenta a ARTII (luneta dedicada do
     // M21, reticula de longo alcance) e, se o slot nao aceitar, a UK59 4x8.
     // Se nenhuma couber, a luneta fica no inventario para acoplar manualmente.
-    protected static void GiveOptic(InventoryStorageManagerComponent inv, IEntity weapon, IEntity player)
+    protected static void GiveOptic(InventoryStorageManagerComponent inv, IEntity weapon, IEntity player, SCR_Faction faction)
     {
         ResourceName optics[2];
-        optics[0] = GPS_Config.GEAR_OPTIC_PREFAB;
-        optics[1] = GPS_Config.GEAR_OPTIC_PREFAB_ALT;
+        optics[0] = GPS_PrefabResolver.ResolvePrefab(EEntityCatalogType.ITEM, faction, GPS_Config.GEAR_OPTIC_PREFAB);
+        optics[1] = GPS_PrefabResolver.ResolvePrefab(EEntityCatalogType.ITEM, faction, GPS_Config.GEAR_OPTIC_PREFAB_ALT);
 
         SCR_WeaponAttachmentsStorageComponent storage = SCR_WeaponAttachmentsStorageComponent.Cast(weapon.FindComponent(SCR_WeaponAttachmentsStorageComponent));
         if (!storage)
@@ -234,7 +243,7 @@ class GPS_Gear
 
         for (int o = 0; o < 2; o++)
         {
-            Resource res = Resource.Load(optics[o]);
+            Resource res = GPS_Resources.Get(optics[o]);
             if (!res || !res.IsValid())
                 continue;
 

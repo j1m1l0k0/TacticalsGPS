@@ -179,11 +179,17 @@ class GPS_Bots
         if (!player)
             return;
 
-        Resource charRes = Resource.Load(GPS_Config.BOT_PREFAB);
+        Faction faction = GetPlayerFaction(player);
+
+        // Resolve o prefab completo (com GUID) pelo catalogo de personagens da
+        // faccao; evita o aviso "Wrong GUID/name" do Resource.Load sem GUID.
+        ResourceName botPrefab = GPS_PrefabResolver.ResolvePrefab(
+            EEntityCatalogType.CHARACTER, SCR_Faction.Cast(faction), GPS_Config.BOT_PREFAB);
+
+        Resource charRes = GPS_Resources.Get(botPrefab);
         if (!charRes || !charRes.IsValid())
             return;
 
-        Faction faction = GetPlayerFaction(player);
         vector origin = player.GetOrigin();
         BaseWorld world = GetGame().GetWorld();
 

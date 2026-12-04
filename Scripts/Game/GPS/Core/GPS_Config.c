@@ -50,7 +50,7 @@ class GPS_Config
     // O minimapa começa DESLIGADO em qualquer modo de jogo (o mapa gigante no
     // meio da tela incomodava). Numpad8 liga/desliga durante a partida.
     // Quando ligado ele fica no canto inferior esquerdo; o HUD fica no canto
-    // inferior direito, sem sobreposição.
+    // superior direito, sem sobreposição.
     static const bool MINIMAP_DEFAULT_ON = false;
 
     //------------------------------------------------------------------------------------------------
@@ -117,7 +117,7 @@ class GPS_Config
     // MINIMAPA HUD (estilo GTA)
     //------------------------------------------------------------------------------------------------
     // Tamanho da moldura em pixels, ancorada no canto inferior esquerdo
-    // (o HUD do GPS fica no canto inferior direito).
+    // (o HUD do GPS fica no canto superior direito).
     static const int MINIMAP_W = 240;
     static const int MINIMAP_H = 200;
     static const int MINIMAP_BORDER = 3;
@@ -184,6 +184,15 @@ class GPS_Config
     // Distancia do waypoint de voo aplicado quando a tripulacao embarcou.
     static const float HELI_WANDER_DISTANCE = 1500.0;
 
+    // Objetivo marcado no mapa: quando o jogador coloca um marcador
+    // (custom, militar ou de reconhecimento), o piloto IA voa ate ele em vez
+    // de seguir um rumo aleatorio. A ordem e reforcada periodicamente para o
+    // marcador poder ser movido/renomeado durante o voo.
+    static const float HELI_OBJECTIVE_INTERVAL = 5.0;    // s entre verificacoes
+    static const float HELI_OBJECTIVE_REFRESH = 25.0;    // m de mudanca que reordena
+    static const float HELI_OBJECTIVE_RADIUS = 40.0;     // raio de conclusao
+    static const float HELI_OBJECTIVE_ALTITUDE = 120.0;  // m acima do solo do alvo
+
     // Tempo (s) que o piloto espera apos o jogador embarcar, para dar tempo
     // de os soldados do grupo entrarem tambem, antes de decolar.
     static const float HELI_TAKEOFF_DELAY = 8.0;
@@ -191,6 +200,11 @@ class GPS_Config
     // Limite (s) que o piloto IA espera os soldados do grupo embarcarem.
     // Depois disso decola mesmo sem eles (evita helicoptero preso no chao).
     static const float HELI_BOARD_MAX_WAIT = 25.0;
+
+    // Reembarque do piloto IA: intervalo (s) entre reforcos da ordem de voltar
+    // ao assento depois que o jogador devolve o helicoptero (o motor ejetou a
+    // IA quando ele assumiu a direcao).
+    static const float HELI_REBOARD_RETRY = 3.0;
 
     // Piloto IA ativo: entra no assento de piloto e pilota o helicoptero.
     static const ResourceName HELI_PILOT_PREFAB_US = "Prefabs/Characters/Factions/BLUFOR/US_Army/Character_US_HeliPilot.et";
@@ -223,6 +237,11 @@ class GPS_Config
     static const float TANK_FOLLOW_DISTANCE = 25.0;
     static const float TANK_FOLLOW_INTERVAL = 3.0;            // s entre ordens
     static const float TANK_FOLLOW_REFRESH_DISTANCE = 20.0;   // so reordena se o jogador andou isso
+
+    // Reembarque do motorista IA: intervalo (s) entre reforcos da ordem de
+    // voltar ao assento depois que o jogador devolve o blindado (o motor
+    // ejetou a IA quando ele assumiu a direcao).
+    static const float TANK_REBOARD_RETRY = 3.0;
 
     //------------------------------------------------------------------------------------------------
     // EQUIPAMENTO POR TECLADO (tecla "/" do numpad = KC_DIVIDE)

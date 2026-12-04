@@ -19,6 +19,9 @@ class GPS_Tanks
     protected ref array<vector> m_aOrderTarget;
     protected ref array<float> m_aOrderTimer;
     protected ref array<bool> m_aPlayerDriving;
+    // Temporizador de reembarque do motorista IA (-1 = inativo): depois que o
+    // jogador devolve o veiculo, o motorista ejetado precisa voltar ao assento.
+    protected ref array<float> m_aReboardTimer;
     protected SCR_PlayerController m_Controller;
     protected bool m_bSpawned;
 
@@ -105,6 +108,10 @@ class GPS_Tanks
             m_aPlayerDriving = new array<bool>();
         while (m_aPlayerDriving.Count() <= index)
             m_aPlayerDriving.Insert(false);
+        if (!m_aReboardTimer)
+            m_aReboardTimer = new array<float>();
+        while (m_aReboardTimer.Count() <= index)
+            m_aReboardTimer.Insert(-1);
 
         // So o assento de MOTORISTA interfere: se o jogador entrar como
         // atirador/passageiro, o motorista IA continua seguindo. Quando o
@@ -116,11 +123,36 @@ class GPS_Tanks
                 return;
 
             m_aPlayerDriving[index] = true;
+            m_aReboardTimer[index] = -1; // cancela reembarque pendente
             if (m_Controller)
                 m_Controller.RequestVehicleTakeover(groupId);
             return;
         }
-        m_aPlayerDriving[index] = false;
+
+        // Jogador estava dirigindo e desembarcou: o motorista IA foi ejetado
+        // quando ele assumiu, entao pede para ele voltar ao assento antes das
+        // ordens de seguir (sem isso o blindado fica parado para sempre).
+        if (m_aPlayerDriving[index])
+        {
+            m_aPlayerDriving[index] = false;
+            RequestReboard(index, groupId, tank);
+            return;
+        }
+
+        // Reforca o reembarque enquanto o assento do motorista ficar vazio.
+        if (m_aReboardTimer[index] >= 0)
+        {
+            if (!GPS_AICrew.IsCrewOccupying(tank, player))
+            {
+                m_aReboardTimer[index] = m_aReboardTimer[index] - dt;
+                if (m_aReboardTimer[index] <= 0)
+                    RequestReboard(index, groupId, tank);
+                return;
+            }
+
+            // Motorista de volta ao assento: retoma o ciclo normal de seguir.
+            m_aReboardTimer[index] = -1;
+        }
 
         if (!m_aOrderTimer)
             m_aOrderTimer = new array<float>();
@@ -167,6 +199,21 @@ class GPS_Tanks
     }
 
     //------------------------------------------------------------------------------------------------
+    // Pede ao servidor o reembarque do motorista IA e arma o temporizador de
+    // reforco (a IA pode estar longe ou ocupada; a ordem e reenviada ate o
+    // assento ser ocupado de novo).
+    protected void RequestReboard(int index, RplId groupId, IEntity tank)
+    {
+        m_aReboardTimer[index] = GPS_Config.TANK_REBOARD_RETRY;
+
+        RplComponent tankRpl = RplComponent.Cast(tank.FindComponent(RplComponent));
+        if (!tankRpl || !m_Controller)
+            return;
+
+        m_Controller.RequestCrewReboard(groupId, tankRpl.Id());
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Chamado no cliente. Apenas pede o spawn ao servidor.
     bool Spawn(IEntity player)
     {
@@ -183,6 +230,7 @@ class GPS_Tanks
         m_aOrderTarget = new array<vector>();
         m_aOrderTimer = new array<float>();
         m_aPlayerDriving = new array<bool>();
+        m_aReboardTimer = new array<float>();
 
         if (m_Controller)
             m_Controller.RequestTanksSpawn();
@@ -199,11 +247,15 @@ class GPS_Tanks
         m_bSpawned = m_aTankIds && m_aTankIds.Count() > 0;
 
         m_aPlayerDriving = new array<bool>();
+        m_aReboardTimer = new array<float>();
         int count = 0;
         if (m_aTankIds)
             count = m_aTankIds.Count();
         for (int i = 0; i < count; i++)
+        {
             m_aPlayerDriving.Insert(false);
+            m_aReboardTimer.Insert(-1);
+        }
 
         Resolve();
         Update(null, 0);
@@ -247,7 +299,7 @@ class GPS_Tanks
             if (prefab == "")
                 continue;
 
-            Resource tankRes = Resource.Load(prefab);
+            Resource tankRes = GPS_Resources.Get(prefab);
             if (!tankRes || !tankRes.IsValid())
                 continue;
 
@@ -315,6 +367,8 @@ class GPS_Tanks
         m_aPositions = null;
         m_aOrderTarget = null;
         m_aOrderTimer = null;
+        m_aPlayerDriving = null;
+        m_aReboardTimer = null;
         m_Controller = null;
         m_bSpawned = false;
     }

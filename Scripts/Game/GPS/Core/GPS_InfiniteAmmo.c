@@ -307,7 +307,7 @@ class GPS_InfiniteAmmo
         if (projectileName == "")
             return;
 
-        Resource res = Resource.Load(projectileName);
+        Resource res = GPS_Resources.Get(projectileName);
         if (!res || !res.IsValid())
             return;
 

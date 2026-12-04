@@ -39,7 +39,11 @@ class GPS_AICrew
         if (!vehicle)
             return null;
 
-        Resource charRes = Resource.Load(prefab);
+        // Resolve o prefab completo (com GUID) pelo catalogo de personagens da
+        // faccao; evita o aviso "Wrong GUID/name" do Resource.Load sem GUID.
+        prefab = GPS_PrefabResolver.ResolvePrefab(EEntityCatalogType.CHARACTER, SCR_Faction.Cast(faction), prefab);
+
+        Resource charRes = GPS_Resources.Get(prefab);
         if (!charRes || !charRes.IsValid())
             return null;
 
@@ -105,6 +109,26 @@ class GPS_AICrew
 
             if (access)
                 boarded = access.GetInVehicle(vehicle, slot, true, -1, ECloseDoorAfterActions.INVALID, paused);
+
+            // GetInVehicle com teleport forçado nem sempre dispara o callback de
+            // compartimento antes do grupo ser criado: sem o estado IN_VEHICLE a
+            // IA ocupa o assento mas nao recebe a tarefa de dirigir. Registramos
+            // APENAS os estados de unidade — sem chamar OnVehicleEntered(), que
+            // dispararia o ScriptInvoker de compartimento; quando o callback real
+            // do motor chegasse, o evento rodaria duas vezes (ordem duplicada).
+            // O OnAgentAdded (logo abaixo, ao criar o grupo) ve o estado
+            // IN_VEHICLE e registra o veiculo/subgrupo do motorista.
+            if (boarded)
+            {
+                AIAgent ag = ctrl.GetControlAIAgent();
+                SCR_ChimeraAIAgent chimera = SCR_ChimeraAIAgent.Cast(ag);
+                if (chimera && chimera.m_InfoComponent && !chimera.m_InfoComponent.HasUnitState(EUnitState.IN_VEHICLE))
+                {
+                    chimera.m_InfoComponent.AddUnitState(EUnitState.IN_VEHICLE);
+                    if (slot.GetType() == ECompartmentType.PILOT)
+                        chimera.m_InfoComponent.AddUnitState(EUnitState.PILOT);
+                }
+            }
         }
 
         // O grupo e criado DEPOIS do embarque de proposito: ao adicionar o
@@ -153,6 +177,37 @@ class GPS_AICrew
             return false;
 
         return slot.GetType() == ECompartmentType.PILOT;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // True se algum assento de PILOTO/MOTORISTA tem ocupante que nao e o
+    // jogador (ou seja, a IA esta no comando do veiculo). Le os ocupantes
+    // replicados, entao funciona no cliente.
+    static bool IsCrewOccupying(IEntity vehicle, IEntity player)
+    {
+        if (!vehicle)
+            return false;
+
+        BaseCompartmentManagerComponent mgr = BaseCompartmentManagerComponent.Cast(
+            vehicle.FindComponent(BaseCompartmentManagerComponent));
+        if (!mgr)
+            return false;
+
+        array<BaseCompartmentSlot> compartments = {};
+        mgr.GetCompartments(compartments);
+        foreach (BaseCompartmentSlot comp : compartments)
+        {
+            if (!comp)
+                continue;
+            if (SCR_AICompartmentHandling.CompartmentClassToType(comp.Type()) != EAICompartmentType.Pilot)
+                continue;
+
+            IEntity occupant = comp.GetOccupant();
+            if (occupant && occupant != player)
+                return true;
+        }
+
+        return false;
     }
 
     //------------------------------------------------------------------------------------------------
@@ -230,7 +285,7 @@ class GPS_AICrew
                 prefabName = commandPrefab;
         }
 
-        Resource groupRes = Resource.Load(prefabName);
+        Resource groupRes = GPS_Resources.Get(prefabName);
         if (!groupRes || !groupRes.IsValid())
             return null;
 
@@ -274,7 +329,7 @@ class GPS_AICrew
         if (!group || !target)
             return false;
 
-        Resource wpRes = Resource.Load("Prefabs/AI/Waypoints/AIWaypoint_Follow.et");
+        Resource wpRes = GPS_Resources.Get("Prefabs/AI/Waypoints/AIWaypoint_Follow.et");
         if (!wpRes || !wpRes.IsValid())
             return false;
 
@@ -309,6 +364,47 @@ class GPS_AICrew
     }
 
     //------------------------------------------------------------------------------------------------
+    // Cria o waypoint de embarque para o veiculo (uma vez: se ja existe um para
+    // o mesmo veiculo, nao recria — recriar cancelaria o soldado que ja esta
+    // no meio do caminho). `created` diz se o waypoint foi criado agora.
+    // Retorna false apenas se o prefab do waypoint nao carregar.
+    protected static bool EnsureBoardingWaypoint(SCR_AIGroup group, IEntity vehicle, out bool created)
+    {
+        created = false;
+
+        array<AIWaypoint> waypoints = {};
+        group.GetWaypoints(waypoints);
+        foreach (AIWaypoint existing : waypoints)
+        {
+            SCR_BoardingEntityWaypoint boarding = SCR_BoardingEntityWaypoint.Cast(existing);
+            if (boarding && boarding.GetEntity() == vehicle)
+                return true;
+        }
+
+        Resource wpRes = GPS_Resources.Get(GPS_Config.BOT_BOARD_WAYPOINT_PREFAB);
+        if (!wpRes || !wpRes.IsValid())
+            return false;
+
+        ClearWaypoints(group);
+
+        EntitySpawnParams params = new EntitySpawnParams();
+        params.TransformMode = ETransformMode.WORLD;
+        params.Transform[3] = vehicle.GetOrigin();
+
+        SCR_BoardingEntityWaypoint wp = SCR_BoardingEntityWaypoint.Cast(
+            GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
+        if (!wp)
+            return false;
+
+        wp.SetEntity(vehicle);
+        wp.SetCompletionRadius(6.0);
+        wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
+        group.AddWaypoint(wp);
+        created = true;
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
     // Waypoint "GetIn" do vanilla (SCR_BoardingEntityWaypoint): faz o grupo
     // embarcar no veiculo informado.
     //
@@ -321,48 +417,76 @@ class GPS_AICrew
         if (!group || !vehicle)
             return false;
 
-        bool hasBoarding = false;
-        array<AIWaypoint> waypoints = {};
-        group.GetWaypoints(waypoints);
-        foreach (AIWaypoint existing : waypoints)
-        {
-            SCR_BoardingEntityWaypoint boarding = SCR_BoardingEntityWaypoint.Cast(existing);
-            if (boarding && boarding.GetEntity() == vehicle)
-            {
-                hasBoarding = true;
-                break;
-            }
-        }
+        bool created;
+        if (!EnsureBoardingWaypoint(group, vehicle, created))
+            return false;
 
-        if (!hasBoarding)
-        {
-            Resource wpRes = Resource.Load(GPS_Config.BOT_BOARD_WAYPOINT_PREFAB);
-            if (!wpRes || !wpRes.IsValid())
-                return false;
-
-            // Prontidao de combate so na primeira ordem de embarque; nos
-            // reforcos o modo escolhido pelo jogador nao e sobrescrito.
+        // Prontidao de combate so na primeira ordem de embarque; nos
+        // reforcos o modo escolhido pelo jogador nao e sobrescrito.
+        if (created)
             SetCombatReady(group);
-
-            ClearWaypoints(group);
-
-            EntitySpawnParams params = new EntitySpawnParams();
-            params.TransformMode = ETransformMode.WORLD;
-            params.Transform[3] = vehicle.GetOrigin();
-
-            SCR_BoardingEntityWaypoint wp = SCR_BoardingEntityWaypoint.Cast(
-                GetGame().SpawnEntityPrefabLocal(wpRes, GetGame().GetWorld(), params));
-            if (wp)
-            {
-                wp.SetEntity(vehicle);
-                wp.SetCompletionRadius(6.0);
-                wp.SetPriorityLevel(SCR_AIActionBase.PRIORITY_LEVEL_PLAYER);
-                group.AddWaypoint(wp);
-            }
-        }
 
         SendBoardMessages(group, vehicle);
         return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Reembarque do motorista/piloto IA depois que o jogador devolve o veiculo
+    // (o motor ejeta quem esta no assento, e o agente fica a pe). Mesma
+    // mecanica do embarque, mas a mensagem individual pede o assento de
+    // PILOTO/MOTORISTA, nao as torres: o objetivo e ele voltar a dirigir.
+    static bool OrderDriverBoard(SCR_AIGroup group, IEntity vehicle)
+    {
+        if (!group || !vehicle)
+            return false;
+
+        bool created;
+        if (!EnsureBoardingWaypoint(group, vehicle, created))
+            return false;
+
+        SendDriverBoardMessages(group, vehicle);
+        return true;
+    }
+
+    //------------------------------------------------------------------------------------------------
+    // Mensagens de reembarque do motorista: cada agente fora do veiculo recebe
+    // ordem GetIn para o assento de PILOTO/MOTORISTA (o embarque comum
+    // preenche as torres primeiro; aqui o objetivo e devolver quem dirige).
+    protected static void SendDriverBoardMessages(SCR_AIGroup group, IEntity vehicle)
+    {
+        array<AIAgent> agents = {};
+        group.GetAgents(agents);
+
+        foreach (AIAgent agent : agents)
+        {
+            if (!agent)
+                continue;
+
+            IEntity ent = agent.GetControlledEntity();
+            if (!ent)
+                continue;
+
+            ChimeraCharacter character = ChimeraCharacter.Cast(ent);
+            if (!character)
+                continue;
+
+            SCR_CharacterControllerComponent chCtrl = SCR_CharacterControllerComponent.Cast(character.GetCharacterController());
+            if (chCtrl && chCtrl.GetLifeState() == ECharacterLifeState.DEAD)
+                continue;
+
+            CompartmentAccessComponent access = character.GetCompartmentAccessComponent();
+            if (access && access.GetVehicleIn(character) == vehicle)
+                continue;
+
+            // Quem ja esta a caminho do veiculo nao recebe a ordem de novo.
+            SCR_ChimeraAIAgent chimera = SCR_ChimeraAIAgent.Cast(agent);
+            if (chimera && chimera.m_UtilityComponent && chimera.m_UtilityComponent.FindActionOfType(SCR_AIGetInVehicle))
+                continue;
+
+            AICommunicationComponent comms = agent.GetCommunicationComponent();
+            if (comms)
+                SCR_AIMessageHandling.SendGetInMessage(agent, vehicle, EAICompartmentType.Pilot, null, comms);
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -452,7 +576,7 @@ class GPS_AICrew
         if (!group)
             return false;
 
-        Resource wpRes = Resource.Load("Prefabs/AI/Waypoints/AIWaypoint_Move.et");
+        Resource wpRes = GPS_Resources.Get("Prefabs/AI/Waypoints/AIWaypoint_Move.et");
         if (!wpRes || !wpRes.IsValid())
             return false;
 

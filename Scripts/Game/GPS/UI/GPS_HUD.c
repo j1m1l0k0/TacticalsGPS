@@ -53,15 +53,15 @@ class GPS_HUD
 
         m_wRoot.SetName("GPS_HUD_Root");
         m_wRoot.SetZOrder(50);
-        // Canto inferior direito (ancorado em 1,1 com posicao negativa), para
-        // nao dividir a tela com o minimapa — o minimapa usa o canto inferior
-        // esquerdo quando ligado pelo Numpad8. O painel cresceu para caber as
-        // linhas de jogadores (Numpad4) e a linha de inimigos abaixo do status.
+        // Canto superior direito (ancorado em 1,0): nao divide a tela com o
+        // minimapa, que usa o canto inferior esquerdo quando ligado pelo
+        // Numpad8. O painel cresce para baixo para caber as linhas de jogadores
+        // (Numpad4) e a linha de inimigos abaixo do status.
         const int panelW = 340;
         const int panelH = 122 + GPS_Config.HUD_PLAYER_LINES * 15 + 22;
-        FrameSlot.SetAnchorMin(m_wRoot, 1, 1);
-        FrameSlot.SetAnchorMax(m_wRoot, 1, 1);
-        FrameSlot.SetPos(m_wRoot, -panelW - 12, -panelH - 12);
+        FrameSlot.SetAnchorMin(m_wRoot, 1, 0);
+        FrameSlot.SetAnchorMax(m_wRoot, 1, 0);
+        FrameSlot.SetPos(m_wRoot, -panelW - 12, 12);
         FrameSlot.SetSize(m_wRoot, panelW, panelH);
 
         m_wTitle = CreateText(ws, m_wRoot, "GPS_Title", 10, 6, 320, 18, 13, new Color(0.49, 1.0, 0.70, 1.0));
